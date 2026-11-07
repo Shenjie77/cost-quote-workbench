@@ -1,4 +1,5 @@
-import { Surface, Text } from '@/components/ui/presentation';
+import { Worksheet, WorksheetToolbar } from '@/components/workbench/worksheet';
+import { Text } from '@/components/ui/presentation';
 /** A single editable grid replaces the duplicate preview/detail editors. */
 import type { ReactNode } from 'react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -40,8 +41,8 @@ export function SubcontractSpreadsheetEntry({
   deleteConfirmation?: (line: EntryLine) => string;
 }) {
   return (
-    <div>
-      <Surface as="div" variant="header" aria-label="Worksheet toolbar">
+    <Worksheet aria-label={name}>
+      <WorksheetToolbar aria-label="Worksheet toolbar">
         <div className="flex items-center gap-2">
           {titleEditor ?? <h3>{name}</h3>}
           <Text as="span" tone="muted" textRole="body-small">
@@ -50,7 +51,7 @@ export function SubcontractSpreadsheetEntry({
           {titleActions}
         </div>
         <div className="flex flex-wrap items-center gap-2">{itemActions}</div>
-      </Surface>
+      </WorksheetToolbar>
       {project && onYearChange && (
         <Tabs
           value={String(yearIndex)}
@@ -89,6 +90,6 @@ export function SubcontractSpreadsheetEntry({
         }}
         deleteConfirmation={deleteConfirmation}
       />
-    </div>
+    </Worksheet>
   );
 }

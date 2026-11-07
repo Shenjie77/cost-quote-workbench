@@ -107,13 +107,16 @@ function TableRow({
 function TableHead({
   className,
   variant = 'default',
+  column,
   ...props
 }: React.ComponentProps<'th'> & {
+  column?: 'report-item' | 'source' | 'amount';
   variant?: 'default' | 'numeric' | 'editable' | 'label';
 }) {
   return (
     <th
       data-slot="table-head"
+      data-column={column}
       data-variant={variant}
       scope="col"
       className={cn('ui-table-head', layoutClassName(className))}

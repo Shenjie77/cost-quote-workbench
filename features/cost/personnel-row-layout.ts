@@ -9,6 +9,31 @@ export type PersonnelGroupMove = {
   rowIds: string[];
 };
 
+export type PersonnelGroupDelete = { groupName: string; rowIds: string[] };
+
+/** Delete only the confirmed current personnel group; keep legacy subcontract records. */
+export function deletePersonnelGroup(
+  current: CostInputRow[],
+  resources: ResourceType[],
+  request: PersonnelGroupDelete,
+  locked = false,
+): CostInputRow[] | null {
+  if (locked || !request.rowIds.length) return null;
+  const ids = new Set(request.rowIds);
+  const members = current.filter(
+    (row) =>
+      !isLegacySubcontractRow(row, resources) &&
+      (row.groupName?.trim() || '') === request.groupName.trim(),
+  );
+  if (
+    ids.size !== request.rowIds.length ||
+    members.length !== ids.size ||
+    members.some((row) => !ids.has(row.id))
+  )
+    return null;
+  return current.filter((row) => !members.includes(row));
+}
+
 /** Move complete adjacent groups, retaining member order, latest values and legacy Subcon slots. */
 export function movePersonnelGroup(
   current: CostInputRow[],

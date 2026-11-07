@@ -250,7 +250,7 @@ test('internal combined export is available without a customer template and resp
   assert.equal(writes(), 0);
 });
 
-test('pricing puts the editable worksheet first and keeps supporting tasks in separate tabs', () => {
+test('pricing puts editable discount and outcomes above the worksheet and keeps supporting tasks in separate tabs', () => {
   const { props, writes } = fixture();
   const view = harness(QuoteView, props)();
   const nodes = walk(view);
@@ -259,7 +259,10 @@ test('pricing puts the editable worksheet first and keeps supporting tasks in se
   );
   assert.ok(panel);
   const children = React.Children.toArray(panel.props.children);
-  assert.equal(children[0].type, QuoteLinesEditor);
+  assert.equal(children[1].type, QuoteLinesEditor);
+  assert.ok(
+    walk(children[0]).some((node) => node.props.id === 'pricing-discount'),
+  );
   const tabs = nodes.find((node) =>
     node.props.items?.some((item) => item.id === 'pricing'),
   );
@@ -666,4 +669,33 @@ test('long quote descriptions edit directly in the row and locked callbacks cann
     .find((node) => node.props['aria-label'] === 'Line 1 description')
     .props.onChange({ target: { value: 'Changed' } });
   assert.equal(writes, 1);
+});
+
+test('pricing version selector delegates valid switches without rewriting pricing and blocks busy switches', () => {
+  const { props, writes } = fixture();
+  const selected = [];
+  props.activeVersion = 'V1';
+  props.costVersions = [
+    { code: 'V1', state: 'Draft' },
+    { code: 'V2', state: 'Confirmed' },
+  ];
+  props.onSelectCostVersion = (code) => selected.push(code);
+  const control = () =>
+    walk(harness(QuoteView, props)()).find(
+      (node) => node.props.id === 'quotation-cost-version',
+    );
+  assert.equal(control().props.value, 'V1');
+  control().props.onChange({ target: { value: 'V2' } });
+  control().props.onChange({ target: { value: 'V1' } });
+  control().props.onChange({ target: { value: 'missing' } });
+  assert.deepEqual(selected, ['V2']);
+  props.versionSwitchDisabled = true;
+  assert.equal(control().props.disabled, true);
+  control().props.onChange({ target: { value: 'V2' } });
+  props.versionSwitchDisabled = false;
+  props.exportInProgress = true;
+  assert.equal(control().props.disabled, true);
+  control().props.onChange({ target: { value: 'V2' } });
+  assert.deepEqual(selected, ['V2']);
+  assert.equal(writes(), 0);
 });

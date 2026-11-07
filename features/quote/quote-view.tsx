@@ -1,3 +1,4 @@
+import { SelectField } from '@/components/ui/select-field';
 import { TaskTabs } from '@/components/workbench/task-tabs';
 import {
   Surface,
@@ -93,6 +94,9 @@ export function QuoteView({
   projectContext: _projectContext,
   activeVersion,
   versionState,
+  costVersions = [],
+  onSelectCostVersion,
+  versionSwitchDisabled = false,
   totalCost,
   costSnapshot,
   maintenance,
@@ -125,6 +129,9 @@ export function QuoteView({
   onProposalNumberChange?: (value: string) => void;
   activeVersion: string;
   versionState: CostVersionState;
+  costVersions?: { code: string; state: CostVersionState }[];
+  onSelectCostVersion?: (code: string) => void;
+  versionSwitchDisabled?: boolean;
   totalCost: number;
   /** Captured active-version cost inputs used only to describe and allocate quote lines. */
   costSnapshot: CostExportSnapshot;
@@ -174,6 +181,12 @@ export function QuoteView({
   }, []);
   const personnelTableView = usePersonnelTableView(
     `${project.id}:${activeVersion}`,
+    costSnapshot?.costRows.filter(
+      (row) =>
+        costSnapshot.resourceTypes.find(
+          (resource) => resource.id === row.reTypeId,
+        )?.category !== 'subcontract',
+    ),
   );
   const result = calculatePricing(
     totalCost,
@@ -527,6 +540,52 @@ export function QuoteView({
             : undefined
         }
       />
+      {onSelectCostVersion && (
+        <Surface variant="version-strip" aria-label="Quotation cost version">
+          <Surface
+            as="label"
+            variant="inline-field"
+            htmlFor="quotation-cost-version"
+          >
+            Cost version / 成本版本
+            <SelectField
+              id="quotation-cost-version"
+              aria-label="Quotation cost version / 报价成本版本"
+              className="w-40"
+              value={activeVersion}
+              disabled={
+                versionSwitchDisabled ||
+                isExporting ||
+                exportInProgress ||
+                isApplyingRates
+              }
+              onChange={(event) => {
+                const code = event.target.value;
+                if (
+                  versionSwitchDisabled ||
+                  isExporting ||
+                  exportInProgress ||
+                  isApplyingRates ||
+                  code === activeVersion
+                )
+                  return;
+                if (costVersions.some((version) => version.code === code))
+                  onSelectCostVersion(code);
+              }}
+            >
+              {costVersions.map((version) => (
+                <option key={version.code} value={version.code}>
+                  {version.code} · {version.state}
+                </option>
+              ))}
+            </SelectField>
+          </Surface>
+          <Text tone="muted" textRole="body-small">
+            Current pricing uses the selected cost version. Archived quotes are
+            in History. / 当前定价按所选成本版本计算，归档报价见报价历史。
+          </Text>
+        </Surface>
+      )}
       <SectionHeading
         variant="page"
         title="Pricing & quotation"
@@ -612,20 +671,6 @@ export function QuoteView({
                   className="min-w-0"
                   aria-label="Quotation pricing"
                 >
-                  <QuoteLinesEditor
-                    key={`${project.id}:${activeVersion}`}
-                    pricing={pricing}
-                    setPricing={setPricing}
-                    lines={lines}
-                    costSnapshot={costSnapshot}
-                    totalCost={totalCost}
-                    weightedProfitShareRate={result.weightedProfitShareRate}
-                    allocatedLines={result.allocatedManualLines}
-                    disabled={
-                      isExporting || exportInProgress || isApplyingRates
-                    }
-                    embedded
-                  />
                   <Surface
                     variant="footer"
                     className="flex flex-wrap items-center gap-4"
@@ -677,6 +722,20 @@ export function QuoteView({
                       </strong>
                     </span>
                   </Surface>
+                  <QuoteLinesEditor
+                    key={`${project.id}:${activeVersion}`}
+                    pricing={pricing}
+                    setPricing={setPricing}
+                    lines={lines}
+                    costSnapshot={costSnapshot}
+                    totalCost={totalCost}
+                    weightedProfitShareRate={result.weightedProfitShareRate}
+                    allocatedLines={result.allocatedManualLines}
+                    disabled={
+                      isExporting || exportInProgress || isApplyingRates
+                    }
+                    embedded
+                  />
                   <DiscountAllocationEditor
                     pricing={pricing}
                     setPricing={setPricing}

@@ -7,7 +7,11 @@ import path from 'node:path';
 import React from 'react';
 import ts from 'typescript';
 import { makeCostSnapshot } from './helpers.mjs';
-import { getCostStatementValues, roundMoney } from '../features/cost/domain.ts';
+import {
+  getCostStatementValues,
+  getHQTravelSummary,
+  roundMoney,
+} from '../features/cost/domain.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const hooks = registerHooks({
@@ -45,7 +49,7 @@ const hooks = registerHooks({
 });
 const { CostSummaryView } =
   await import('../features/cost/cost-summary-view.tsx');
-const { Tabs, TabsTrigger } = await import('../components/ui/tabs.tsx');
+const { TaskTabs } = await import('../components/workbench/task-tabs.tsx');
 const { BreakdownTable } =
   await import('../features/cost/components/breakdown-table.tsx');
 const { CostStatementTable } =
@@ -57,7 +61,13 @@ const walk = (node) =>
   Array.isArray(node)
     ? node.flatMap(walk)
     : React.isValidElement(node)
-      ? [node, ...walk(node.props.children)]
+      ? [
+          node,
+          ...walk(node.props.children),
+          ...(node.type === TaskTabs
+            ? walk(node.props.items.map((item) => item.content))
+            : []),
+        ]
       : [];
 
 test('Cost Statement opens first; locked summaries keep named accounts and a separate Subcon tab without writes', () => {
@@ -65,38 +75,51 @@ test('Cost Statement opens first; locked summaries keep named accounts and a sep
   snapshot.manualCosts.riskContingency = 555;
   const before = structuredClone(snapshot);
   let writes = 0;
+  const travelCost = getHQTravelSummary(
+    snapshot.costRows,
+    snapshot.resourceTypes,
+    snapshot.travelSettings,
+  ).totalCost;
   const view = walk(
     CostSummaryView({
       readOnly: true,
       rows: snapshot.costRows,
       resourceTypes: snapshot.resourceTypes,
-      travelCost: 20,
+      travelCost,
       travelSettings: snapshot.travelSettings,
       manualCosts: snapshot.manualCosts,
       setManualCosts: () => writes++,
     }),
   );
-  assert.equal(
-    view.find((node) => node.type === Tabs).props.defaultValue,
-    'statement',
-  );
+  const tabs = view.find((node) => node.type === TaskTabs);
+  assert.equal(tabs.props.defaultTab, 'statement');
   assert.deepEqual(
-    view
-      .filter((node) => node.type === TabsTrigger)
-      .map((node) => node.props.value),
-    ['statement', 'group', 'scope', 'bu', 'resource-type', 'subcontract'],
+    tabs.props.items.map((item) => item.id),
+    [
+      'statement',
+      'category',
+      'group',
+      'bu',
+      'resource',
+      'scope',
+      'subcontract',
+    ],
   );
   const values = getCostStatementValues(
     snapshot.costRows,
     snapshot.resourceTypes,
-    20,
+    travelCost,
     snapshot.manualCosts,
   );
   const breakdowns = view
     .filter((node) => node.type === BreakdownTable)
     .map((node) => node.props.items);
-  assert.equal(breakdowns.length, 4);
-  for (const items of breakdowns.slice(0, 3)) {
+  assert.equal(breakdowns.length, 5);
+  assert.equal(
+    roundMoney(breakdowns[0].reduce((sum, item) => sum + item.amount, 0)),
+    values.totalWithRisk,
+  );
+  for (const items of breakdowns.slice(1, 4)) {
     assert.equal(
       roundMoney(items.reduce((sum, item) => sum + item.amount, 0)),
       values.totalWithRisk,
@@ -110,7 +133,7 @@ test('Cost Statement opens first; locked summaries keep named accounts and a sep
     );
   }
   assert.equal(
-    roundMoney(breakdowns[3].reduce((sum, item) => sum + item.amount, 0)),
+    roundMoney(breakdowns[4].reduce((sum, item) => sum + item.amount, 0)),
     values.subcontract,
   );
   assert.equal(

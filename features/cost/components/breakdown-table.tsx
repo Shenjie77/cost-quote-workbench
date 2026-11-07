@@ -1,82 +1,55 @@
-import { Surface, Text } from '@/components/ui/presentation';
-/** Read-only cost and manday distribution table for one reporting dimension. */
-
-import { BiText } from '@/components/workbench/bilingual-text';
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+} from '@/components/ui/table';
+import { Text } from '@/components/ui/presentation';
 import type { BreakdownItem } from '@/features/cost/ui-types';
 import { formatSgd } from '@/lib/formatters';
 
-/** Keep every reporting measure available through a contained table scroll. */
+/** All dimensions use the same dense worksheet, with figures from the canonical reconciler. */
 export function BreakdownTable({ items }: { items: BreakdownItem[] }) {
-  const max = Math.max(1, ...items.map((item) => item.amount));
   const totalMandays = items.reduce((sum, item) => sum + item.mandays, 0);
   return (
-    <div className="wb-table-scroll min-w-0">
-      <Surface
-        as="div"
-        variant="item"
-        tone="muted"
-        textRole="body-small"
-        className="grid min-w-[760px] grid-cols-[180px_minmax(120px,1fr)_110px_110px_58px] gap-4 uppercase"
-      >
-        <span>Dimension / 维度</span>
-        <span>Cost Distribution / 成本分布</span>
-        <span className="text-right">Mandays / 人天</span>
-        <span className="text-right">Cost / 成本</span>
-        <span className="text-right">Share</span>
-      </Surface>
-      <Surface as="div" variant="list" className="min-w-[760px]">
-        {items.map((item, index) => (
-          <Surface
-            key={item.name}
-            as="div"
-            variant="body"
-            textRole="body-small"
-            className="grid min-w-[760px] grid-cols-[180px_minmax(120px,1fr)_110px_110px_58px] items-center gap-4"
-          >
-            {item.nameZh ? (
-              <BiText en={item.name} zh={item.nameZh} />
-            ) : (
-              <span className="truncate" title={item.name}>
-                {item.name}
-              </span>
-            )}
-            <Surface as="div" variant="inset" className="h-2 overflow-hidden">
-              <div
-                className="ui-chart-bar"
-                data-series={index % 5}
-                style={{
-                  width: (item.amount / max) * 100 + '%',
-                }}
-              />
-            </Surface>
-            <span className="financial-numeral text-right">
-              {item.mandays.toLocaleString('en-SG')} MD
-              <Text
-                as="span"
-                tone="muted"
-                textRole="body-small"
-                className="block"
-              >
-                {totalMandays > 0
-                  ? ((item.mandays / totalMandays) * 100).toFixed(1)
-                  : '0.0'}
-                %
-              </Text>
-            </span>
-            <span className="financial-numeral text-right">
-              {formatSgd(item.amount)}
-            </span>
-            <Text
-              as="span"
-              tone="muted"
-              textRole="body-small"
-              className="financial-numeral text-right"
-            >
-              {item.share}%
-            </Text>
-          </Surface>
+    <Table aria-label="Cost dimension summary" className="min-w-[640px]">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Dimension / 维度</TableHead>
+          <TableHead variant="numeric">Mandays / 人天</TableHead>
+          <TableHead variant="numeric">MD share / 人天占比</TableHead>
+          <TableHead variant="numeric">Cost / 成本</TableHead>
+          <TableHead variant="numeric">Cost share / 成本占比</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map((item) => (
+          <TableRow key={item.name}>
+            <TableCell variant="label">
+              {item.name}
+              {item.nameZh && <Text tone="muted"> · {item.nameZh}</Text>}
+            </TableCell>
+            <TableCell variant="numeric">
+              {item.mandays.toLocaleString('en-SG')}
+            </TableCell>
+            <TableCell variant="numeric">
+              {totalMandays
+                ? ((item.mandays / totalMandays) * 100).toFixed(1)
+                : '0.0'}
+              %
+            </TableCell>
+            <TableCell variant="numeric">{formatSgd(item.amount)}</TableCell>
+            <TableCell variant="numeric">{item.share}%</TableCell>
+          </TableRow>
         ))}
-      </Surface>
-    </div>
+        {!items.length && (
+          <TableRow>
+            <TableCell colSpan={5}>No costs / 暂无成本</TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
   );
 }

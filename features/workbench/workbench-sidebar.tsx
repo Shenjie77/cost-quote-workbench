@@ -35,9 +35,18 @@ export function WorkbenchSidebar({
       variant="navigation"
       className="fixed inset-y-0 left-0 z-40 hidden w-(--sidebar-width) flex-col lg:flex"
     >
-      <Surface variant="item" className="flex min-h-12 items-center gap-2">
-        <LayoutGrid className="size-5 shrink-0" />
-        <Text textRole="h3">{label('Project Workbench', '项目工作平台')}</Text>
+      <Surface variant="brand">
+        <Surface variant="brand-mark" aria-hidden="true">
+          W
+        </Surface>
+        <div className="min-w-0">
+          <Text as="p" textRole="h3">
+            {label('Workbench', '工作平台')}
+          </Text>
+          <Text as="p" tone="muted" textRole="body-small">
+            {label('Local workspace', '本地工作区')}
+          </Text>
+        </div>
       </Surface>
       <Surface
         as="nav"

@@ -155,27 +155,23 @@ export function CostStatementTable({
           </caption>
           <TableHeader>
             <TableRow tone="total" className="h-9">
-              <TableHead className="w-[55%]">
+              <TableHead column="report-item">
                 Report Item (SGD){' '}
                 <Text as="span" tone="inverse" textRole="body-small">
                   报表项
                 </Text>
               </TableHead>
-              <TableHead className="w-[27%]">
+              <TableHead column="source">
                 Source{' '}
                 <Text as="span" tone="inverse" textRole="body-small">
                   来源
                 </Text>
               </TableHead>
-              <TableHead variant="numeric" className="w-[18%] text-right">
+              <TableHead variant="numeric" column="amount">
                 Cost (SGD)
               </TableHead>
               {categories.map((category) => (
-                <TableHead
-                  variant="numeric"
-                  key={category.key}
-                  className="min-w-36 text-right"
-                >
+                <TableHead variant="numeric" key={category.key} column="amount">
                   {category.label} Cost (SGD)
                 </TableHead>
               ))}

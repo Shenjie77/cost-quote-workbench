@@ -26,6 +26,7 @@ export function HQTravelPanel({
   settings,
   setSettings,
   locked = false,
+  embedded = false,
   announce = () => {},
 }: {
   rows: CostInputRow[];
@@ -33,6 +34,7 @@ export function HQTravelPanel({
   settings: TravelSettings;
   setSettings: React.Dispatch<React.SetStateAction<TravelSettings>>;
   locked?: boolean;
+  embedded?: boolean;
   announce?: (message: string) => void;
 }) {
   const summary = getHQTravelSummary(rows, resourceTypes, settings);
@@ -70,7 +72,7 @@ export function HQTravelPanel({
   return (
     <Surface
       as="section"
-      variant="panel"
+      variant={embedded ? 'plain' : 'panel'}
       className="min-w-0 overflow-hidden"
       aria-label="HQ travel cost"
     >

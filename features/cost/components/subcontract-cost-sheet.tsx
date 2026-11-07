@@ -1,3 +1,4 @@
+import { WorksheetMetrics } from '@/components/workbench/worksheet';
 import { Surface, Text } from '@/components/ui/presentation';
 import { SubcontractSpreadsheetEntry } from './subcontract-spreadsheet-entry';
 import { formatMoney } from '@/lib/money';
@@ -344,66 +345,20 @@ export function SubcontractCostSheet({
       className="min-w-0"
       aria-label="Subcontract cost"
     >
-      <Surface as="div" variant="panel" className="min-w-0 overflow-hidden">
-        <Surface as="header" variant="header" className="justify-between">
-          <div>
-            <h2>
-              Subcontract Cost{' '}
-              <Text
-                as="span"
-                tone="muted"
-                textRole="body-small"
-                className="ml-2"
-              >
-                2.3.2
-              </Text>
-            </h2>
-            <Text as="p" tone="muted" textRole="body-small" className="mt-1">
-              Unit prices saved with this cost version.
-            </Text>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-4">
-            <Surface as="div" variant="body" className="text-right">
-              <Text as="p" tone="muted" textRole="body-small">
-                {unpriced ? 'Priced Subtotal' : 'Total'} · SGD
-              </Text>
-              <Text
-                as="p"
-                tone="primary"
-                textRole="h2"
-                className="mt-1 tabular-nums"
-              >
-                {money(total)}
-              </Text>
-            </Surface>
-          </div>
-        </Surface>
-        <Surface
-          as="div"
-          variant="footer"
-          className="grid grid-cols-2 sm:grid-cols-5"
-        >
-          {years.map((amount, index) => (
-            <Surface key={index} as="div" variant="plain" className="min-w-0">
-              <Text
-                as="p"
-                tone="muted"
-                textRole="body-small"
-                className="whitespace-nowrap"
-              >
-                {yearLabel(actualYears, index)}
-              </Text>
-              <Text
-                as="p"
-                textRole="body-small"
-                className="mt-1 overflow-x-auto whitespace-nowrap tabular-nums"
-              >
-                {money(amount)}
-              </Text>
-            </Surface>
-          ))}
-        </Surface>
-      </Surface>
+      <WorksheetMetrics
+        items={[
+          {
+            label: unpriced
+              ? 'Priced subtotal / 已定价小计'
+              : 'Subcontract / 分包成本',
+            value: `SGD ${money(total)}`,
+          },
+          ...years.map((amount, index) => ({
+            label: yearLabel(actualYears, index),
+            value: money(amount),
+          })),
+        ]}
+      />
       {
         <Surface
           variant="item"
@@ -652,43 +607,50 @@ export function SubcontractCostSheet({
                     year.
                   </Text>
                 )}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                  {selectedSite.sites.map((count, index) => (
-                    <div key={index} className="min-w-0 space-y-2">
-                      <Text
-                        as="p"
-                        tone="muted"
-                        textRole="body-small"
-                        className="whitespace-nowrap"
-                      >
-                        {yearLabel(actualYears, index)}
-                      </Text>
-                      <SubcontractNumberInput
-                        value={count}
-                        integer
-                        locked={locked || !selectedSite.lines.length}
-                        label={`${selectedSite.name} ${YEAR_BUCKETS[index]} sites`}
-                        onChange={(next) =>
-                          updateSite({
-                            ...selectedSite,
-                            sites: selectedSite.sites.map((entry, i) =>
-                              i === index ? (next ?? 0) : entry,
-                            ),
-                          })
-                        }
-                        announce={announce}
-                      />
-                      <Text
-                        as="p"
-                        tone="muted"
-                        textRole="body-small"
-                        className="overflow-x-auto whitespace-nowrap text-right tabular-nums"
-                      >
-                        {money(selectedSummary?.years[index] || 0)}
-                      </Text>
-                    </div>
-                  ))}
-                </div>
+                <Table aria-label="Annual site deployments">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Deployment / 部署</TableHead>
+                      {selectedSite.sites.map((_, index) => (
+                        <TableHead key={index} variant="numeric">
+                          {yearLabel(actualYears, index)}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>Sites / 站点数</TableCell>
+                      {selectedSite.sites.map((count, index) => (
+                        <TableCell key={index} variant="editable">
+                          <SubcontractNumberInput
+                            value={count}
+                            integer
+                            locked={locked || !selectedSite.lines.length}
+                            label={`${selectedSite.name} ${YEAR_BUCKETS[index]} sites`}
+                            onChange={(next) =>
+                              updateSite({
+                                ...selectedSite,
+                                sites: selectedSite.sites.map((entry, i) =>
+                                  i === index ? (next ?? 0) : entry,
+                                ),
+                              })
+                            }
+                            announce={announce}
+                          />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                    <TableRow>
+                      <TableCell>Cost / 成本 · SGD</TableCell>
+                      {selectedSite.sites.map((_, index) => (
+                        <TableCell key={index} variant="numeric">
+                          {money(selectedSummary?.years[index] || 0)}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </TableBody>
+                </Table>
               </Surface>
             </>
           ) : (

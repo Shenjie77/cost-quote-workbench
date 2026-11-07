@@ -175,9 +175,12 @@ test('saved line prices and legacy amounts remain included despite newer catalog
   );
   assert.match(html, /aria-label="ROUTER unit price"[^>]*value="200"/);
   assert.match(html, /aria-label="FREE unit price"[^>]*value="0"/);
-  assert.match(html, /aria-label="UNPRICED unit price"[^>]*placeholder="Not priced"[^>]*value=""/);
+  assert.match(
+    html,
+    /aria-label="UNPRICED unit price"[^>]*placeholder="Not priced"[^>]*value=""/,
+  );
   assert.match(html, /Not priced/);
-  assert.match(html, /Priced Subtotal/);
+  assert.match(html, /Priced subtotal/i);
   assert.match(html, /900.00/);
   assert.match(html, /Legacy Subcontract Costs/);
   assert.match(html, /Original PM package/);
@@ -500,7 +503,10 @@ test('subcontract uses one inline grid and locked versions disable its fields', 
       locked: true,
     }),
   );
-  assert.match(locked, /aria-label="SC-1 unit price"[^>]*disabled|disabled[^>]*aria-label="SC-1 unit price"/);
+  assert.match(
+    locked,
+    /aria-label="SC-1 unit price"[^>]*disabled|disabled[^>]*aria-label="SC-1 unit price"/,
+  );
 });
 
 test('shared item details use year tabs and calculate the selected and all-year totals', () => {

@@ -47,8 +47,7 @@ export function PersonnelColumnSettingsPanel({
       </Text>
       <Surface
         as="div"
-        variant="body"
-        className="max-h-[min(55vh,420px)] space-y-1 overflow-y-auto"
+        variant="option-grid"
       >
         {preferences.order.map((id, index) => {
           const spec = getPersonnelColumnSpec(id);
@@ -59,7 +58,7 @@ export function PersonnelColumnSettingsPanel({
             <Surface
               key={id}
               as="div"
-              variant={checked ? 'inset' : 'plain'}
+              variant="option-row"
               tone={'inherit'}
               className="flex min-w-0 items-center gap-2"
             >
@@ -172,7 +171,7 @@ export function PersonnelColumnSettings(props: PersonnelColumnSettingsProps) {
         <Columns3 className="size-3" />
         Columns
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(360px,90vw)]">
+      <PopoverContent align="end" size="md">
         <PopoverTitle>Cost Columns</PopoverTitle>
         <PopoverDescription>
           Show, hide or reorder columns. Simple Export follows this layout.

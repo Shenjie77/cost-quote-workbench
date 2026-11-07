@@ -25,15 +25,10 @@ export function OpenProjectTabs({
     <Surface
       aria-label="Open Projects"
       as="nav"
-      variant="footer"
-      className="workbench-scrollbar flex min-w-0 items-center overflow-x-auto"
+      variant="project-tabs"
+      className="workbench-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto"
     >
-      <Text
-        as="span"
-        tone="muted"
-        textRole="body-small"
-        className="mr-2 shrink-0"
-      >
+      <Text as="span" tone="muted" textRole="body-small" className="sr-only">
         Projects <span className="sr-only">已打开项目</span>
       </Text>
       {openProjectIds.map((projectId) => {
@@ -51,6 +46,7 @@ export function OpenProjectTabs({
           >
             <Button
               variant="ghost"
+              size="sm"
               type="button"
               className="flex min-w-0 flex-1 items-center text-left disabled:cursor-wait"
               disabled={disabled}

@@ -170,7 +170,7 @@ control; use an approved internal backup location for the SQLite database.
 
 ## Update an existing customer installation
 
-Use the [local Git upgrade and rollback guide](docs/local-upgrade.md). Preserve the existing database, project archives and environment files; do not rerun the initial seed during an upgrade. The production entry `/` now loads the approved compact page at `/design-review/index.html` directly. That page connects to the existing local workspace API; `?demo=1` explicitly selects isolated sample data. Existing calculations and exporters are bundled beneath the compact UI, without embedding the old business pages. See the [design system and integration notes](docs/design-review.md).
+Use the [local Git upgrade and rollback guide](docs/local-upgrade.md). Preserve the existing database, project archives and environment files; do not rerun the initial seed during an upgrade. The production entry `/` mounts the canonical `WorkbenchApp`. Its complete business owners now use worksheet compositions based on the approved compact design. `public/design-review` is a historical design reference, not the production data adapter. Existing local API, calculations, export services and workspace records remain in use. Save or back up outstanding edits before switching pages. See the [design and integration notes](docs/design-review.md).
 
 ## Validate the project
 

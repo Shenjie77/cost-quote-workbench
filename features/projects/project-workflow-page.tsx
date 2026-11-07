@@ -173,6 +173,71 @@ export function workflowTaskCanAdvance(
   );
 }
 
+/** The tick is explicit completion confirmation; server state alone controls its checked state. */
+export function WorkflowCompletionCheckbox({
+  step,
+  draft,
+  disabled,
+  canAdvance,
+  onComplete,
+  onNeedsDetails,
+}: {
+  step: WorkflowStep;
+  draft: WorkflowActionDraft;
+  disabled: boolean;
+  canAdvance: boolean;
+  onComplete: (action: WorkflowAction) => Promise<void>;
+  onNeedsDetails: (message: string) => void;
+}) {
+  const completed = step.state === 'completed';
+  const unavailable =
+    disabled || isDone(step) || !workflowNodeActive(step) || !canAdvance;
+  const title = completed
+    ? 'Completed / 已完成'
+    : step.state === 'skipped'
+      ? 'Skipped / 已跳过'
+      : !workflowNodeActive(step)
+        ? 'Start or resume this step first / 请先启动或恢复此节点'
+        : !canAdvance
+          ? 'Complete prerequisites first / 请先完成前置要求'
+          : 'Mark this step complete / 勾选完成此流程';
+  return (
+    <CheckInput
+      type="checkbox"
+      aria-label={`Complete workflow step ${step.code}`}
+      title={title}
+      checked={completed}
+      disabled={unavailable}
+      onChange={(event) => {
+        if (!event.target.checked || unavailable) return;
+        const missing = (step.requiredFields || []).filter(
+          (field) => !draft.fields[field]?.trim(),
+        );
+        if (!draft.owner.trim() || missing.length) {
+          onNeedsDetails(
+            `Complete required information / 请补齐必填信息：${[!draft.owner.trim() ? 'Owner / 负责人' : '', ...missing].filter(Boolean).join(', ')}`,
+          );
+          return;
+        }
+        void onComplete({
+          action: 'complete',
+          nodeCode: step.code,
+          owner: draft.owner,
+          note: draft.note,
+          followUpDate: draft.followUpDate,
+          fields: Object.fromEntries(
+            (step.requiredFields || []).map((field) => [
+              field,
+              draft.fields[field] || '',
+            ]),
+          ),
+          confirmed: true,
+        }).catch(() => {});
+      }}
+    />
+  );
+}
+
 const referencesFrom = (
   workspace: WorkbenchWorkspace,
 ): ProjectWorkflowMeta => ({
@@ -444,46 +509,6 @@ export function ProjectWorkflowPage({
           </>
         }
       />
-      <Disclosure>
-        <DisclosureSummary>
-          {label('Project references', '项目资料与引用')}
-        </DisclosureSummary>{' '}
-        <ProjectWorkflowHeader
-          onEditProject={onEditProject}
-          status={onHold ? 'On Hold' : complete ? 'Completed' : 'In Progress'}
-          project={project}
-          round={workspace.workflowVersion || workspace.activeVersion}
-          currency={workspace.project?.currency || 'SGD'}
-          value={references}
-          savedValue={savedReferences}
-          dirty={referencesDirty}
-          busy={disabled}
-          onChange={setReferenceDraft}
-          onSave={saveReferences}
-          onReset={() => setReferenceDraft(null)}
-          onBack={onBack}
-          onRefresh={refresh}
-          onOpenCost={onOpenCost}
-          onHold={onHold}
-          holdDisabled={complete && !onHold}
-          onSetHold={onSetHold ? setHold : undefined}
-        />
-      </Disclosure>
-      <Disclosure>
-        <DisclosureSummary className="cursor-pointer">
-          Project Files &amp; Archive
-        </DisclosureSummary>
-        <div className="mt-3 grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
-          <ProjectFilesPanel
-            projectId={project.id}
-            disabled={busy || working}
-            refreshKey={filesRevision}
-            onArchived={() => setFilesRevision((value) => value + 1)}
-            onUploadingChange={setGeneralUploadBusy}
-          />
-          <ArchiveSettingsPanel />
-        </div>
-      </Disclosure>
       <Surface
         as="div"
         variant="toolbar"
@@ -530,7 +555,7 @@ export function ProjectWorkflowPage({
         <Table aria-label="Workflow worksheet" className="min-w-[960px]">
           <TableHeader>
             <TableRow>
-              <TableHead>#</TableHead>
+              <TableHead className="w-20">#</TableHead>
               <TableHead>{label('Workflow step', '流程节点')}</TableHead>
               <TableHead>{label('Status', '状态')}</TableHead>
               <TableHead>{label('Owner', '负责人')}</TableHead>
@@ -550,7 +575,25 @@ export function ProjectWorkflowPage({
                 }));
               return (
                 <TableRow key={step.code}>
-                  <TableCell>{index + 1}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <WorkflowCompletionCheckbox
+                        step={step}
+                        draft={draft}
+                        disabled={locked}
+                        canAdvance={workflowTaskCanAdvance(
+                          workspace,
+                          step.code,
+                        )}
+                        onComplete={run}
+                        onNeedsDetails={(message) => {
+                          choose(step.code);
+                          setLocalError(message);
+                        }}
+                      />
+                      <span>{index + 1}</span>
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <Button
                       variant="link"
@@ -710,7 +753,47 @@ export function ProjectWorkflowPage({
           </div>
         )}
       </Surface>
-      <ProjectWorkflowHistory workspace={workspace} />
+      <ProjectWorkflowHistory workspace={workspace} />{' '}
+      <Disclosure>
+        <DisclosureSummary>
+          {label('Project references', '项目资料与引用')}
+        </DisclosureSummary>{' '}
+        <ProjectWorkflowHeader
+          onEditProject={onEditProject}
+          status={onHold ? 'On Hold' : complete ? 'Completed' : 'In Progress'}
+          project={project}
+          round={workspace.workflowVersion || workspace.activeVersion}
+          currency={workspace.project?.currency || 'SGD'}
+          value={references}
+          savedValue={savedReferences}
+          dirty={referencesDirty}
+          busy={disabled}
+          onChange={setReferenceDraft}
+          onSave={saveReferences}
+          onReset={() => setReferenceDraft(null)}
+          onBack={onBack}
+          onRefresh={refresh}
+          onOpenCost={onOpenCost}
+          onHold={onHold}
+          holdDisabled={complete && !onHold}
+          onSetHold={onSetHold ? setHold : undefined}
+        />
+      </Disclosure>
+      <Disclosure>
+        <DisclosureSummary className="cursor-pointer">
+          Project Files &amp; Archive
+        </DisclosureSummary>
+        <div className="mt-3 grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
+          <ProjectFilesPanel
+            projectId={project.id}
+            disabled={busy || working}
+            refreshKey={filesRevision}
+            onArchived={() => setFilesRevision((value) => value + 1)}
+            onUploadingChange={setGeneralUploadBusy}
+          />
+          <ArchiveSettingsPanel />
+        </div>
+      </Disclosure>
     </Surface>
   );
 }

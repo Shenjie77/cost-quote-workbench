@@ -162,9 +162,9 @@ test('dirty state clears when edits are reversed or saved; failed saves retain d
   const storage = memoryStorage();
   const store = createPersonnelViewStore();
   store.hydrate('A/V1', storage);
-  store.update('A/V1', (view) => ({ ...view, grouped: true }));
-  assert.equal(store.getSnapshot().isViewDirty, true);
   store.update('A/V1', (view) => ({ ...view, grouped: false }));
+  assert.equal(store.getSnapshot().isViewDirty, true);
+  store.update('A/V1', (view) => ({ ...view, grouped: true }));
   assert.equal(store.getSnapshot().isViewDirty, false);
   store.update('A/V1', () => configured());
   store.save('A/V1', storage);
@@ -279,6 +279,7 @@ test('blocked browser storage still permits in-memory view changes and never wri
   );
   assert.deepEqual(Object.keys(saved), [
     'version',
+    'presentation',
     'grouped',
     'yearIndex',
     'columns',
@@ -315,7 +316,7 @@ test('SSR uses the same safe initial view for every project without reading stor
     renderToStaticMarkup(React.createElement(Probe, { id: 'B/V2' })),
   );
   assert.match(a, /data-ready="false"/);
-  assert.match(a, /data-grouped="false"/);
+  assert.match(a, /data-grouped="true"/);
   assert.match(a, /data-year="all"/);
   assert.match(a, /data-dirty="false"/);
 });

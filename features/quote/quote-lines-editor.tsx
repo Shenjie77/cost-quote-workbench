@@ -1,3 +1,4 @@
+import { WorksheetToolbar } from '@/components/workbench/worksheet';
 import { Surface, Text } from '@/components/ui/presentation';
 import { CheckInput } from '@/components/ui/check-input';
 import { QuoteGroupFields } from './quote-group-fields';
@@ -366,18 +367,14 @@ export function QuoteLinesEditor({
       className=""
       aria-label="Quotation details"
     >
-      <Surface
-        as="div"
-        variant="item"
-        className="flex flex-wrap items-center gap-2"
-      >
+      <WorksheetToolbar aria-label="Quotation worksheet controls">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => setShowDetails((v) => !v)}
           aria-pressed={showDetails}
         >
-          Allocations · locks · remarks / 分摊、锁定与备注
+          Section · allocations · locks · remarks / 章节、分摊、锁定与备注
         </Button>
         <h2 className="sr-only">
           Quotation details{' '}
@@ -433,7 +430,7 @@ export function QuoteLinesEditor({
         >
           {lines.length} {lines.length === 1 ? 'line' : 'lines'}
         </Text>
-      </Surface>
+      </WorksheetToolbar>
       {showDetails && (
         <>
           {' '}
@@ -584,6 +581,7 @@ export function QuoteLinesEditor({
                 </TableCell>
                 <TableCell>
                   <QuoteGroupFields
+                    showSection={showDetails}
                     label={`Line ${index + 1}`}
                     disabled={disabled}
                     value={groupFor(

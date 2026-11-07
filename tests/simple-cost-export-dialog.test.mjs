@@ -87,7 +87,7 @@ const walk = (node) =>
   Array.isArray(node)
     ? node.flatMap(walk)
     : React.isValidElement(node)
-      ? [node, ...walk(node.props.children)]
+      ? [node, ...walk(node.props.children), ...walk(node.props.action)]
       : [];
 const textOf = (node) =>
   Array.isArray(node)
@@ -216,7 +216,9 @@ test('clear blocks empty export; single selection and select all preserve named 
   assert.ok(
     walk(tree).some(
       (node) =>
-        ((node.type === 'output' || node.props.as === 'output') || node.props.role === 'status') &&
+        (node.type === 'output' ||
+          node.props.as === 'output' ||
+          node.props.role === 'status') &&
         /at least one/.test(textOf(node)),
     ),
   );

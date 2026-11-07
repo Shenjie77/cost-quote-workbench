@@ -236,9 +236,28 @@
   .wb-skip-link:focus {
     transform: translateY(0);
   }
-  .wb-shell-main {
-    min-height: 100dvh;
+  .wb-app {
+    height: 100dvh;
+    overflow: hidden;
   }
+  .wb-shell-main {
+    height: 100dvh;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wb-shell-main > .wb-page-container {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .wb-project-picker {
+    width: var(--project-picker-width);
+    min-width: 0;
+  }
+
   @media (min-width: 1024px) {
     .wb-shell-main {
       padding-left: var(--sidebar-width);

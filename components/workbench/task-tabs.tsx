@@ -17,8 +17,7 @@ export function TaskTabs({
   return (
     <>
       <Surface
-        variant="plain"
-        className="flex flex-wrap items-center gap-1"
+        variant="worksheet-toolbar"
         role="tablist"
         aria-label={label('Workspace sections', '工作区栏目')}
       >

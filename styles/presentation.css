@@ -1,5 +1,54 @@
 /* Named, finite roles shared by all routes; no page selectors. */
 @layer components {
+  .ui-surface:is(
+    [data-variant='worksheet-toolbar'],
+    [data-variant='worksheet-footer'],
+    [data-variant='worksheet-metrics']
+  ) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: var(--card);
+  }
+  .ui-surface[data-variant='worksheet-toolbar'] {
+    border-bottom: var(--border-width) solid var(--border);
+  }
+  .ui-surface[data-variant='worksheet-footer'] {
+    border-top: var(--border-width) solid var(--border);
+  }
+  .ui-surface[data-variant='worksheet-metrics'] {
+    gap: var(--space-6);
+  }
+  .ui-surface[data-variant='worksheet-group'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    min-height: var(--control-lg);
+    background: var(--secondary);
+    width: min(100%, calc(100cqw - var(--space-4)));
+  }
+  .ui-surface[data-variant='option-grid'] {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, var(--option-column-min)), 1fr)
+    );
+    gap: var(--space-1);
+    max-height: min(55vh, var(--dialog-sm));
+    overflow-y: auto;
+  }
+  .ui-surface[data-variant='option-row'] {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+  }
   .ui-text,
   .ui-surface {
     min-width: 0;
@@ -255,6 +304,7 @@
 
 @layer components {
   .wb-workspace-header {
+    flex: none;
     position: relative;
     z-index: var(--layer-navigation);
     background: var(--card);
@@ -268,10 +318,6 @@
     .wb-workspace-header {
       position: sticky;
       top: 0;
-    }
-    .ui-surface[data-variant='sheet-controls'] {
-      position: sticky;
-      top: var(--workbench-header-height, 0px);
     }
   }
 }
@@ -300,12 +346,62 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--space-3);
-    padding: var(--space-1) 0 var(--space-3);
+    padding: var(--space-1) 0;
   }
   .ui-surface[data-variant='sheet'] {
     background: var(--card);
     border: var(--border-width) solid var(--border);
     border-radius: var(--radius-md);
     overflow: hidden;
+  }
+}
+
+/* Shared application geometry. Business pages do not override these contracts. */
+@layer components {
+  .ui-surface[data-variant='workspace-status'] {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: var(--control-md);
+    padding: var(--space-1) var(--page-padding);
+    background: var(--card);
+    border-top: var(--border-width) solid var(--border);
+  }
+  .ui-surface[data-variant='version-strip'] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: var(--border-width) solid var(--border);
+    font-size: var(--type-body-small-size);
+    line-height: var(--type-body-small-line);
+  }
+  .ui-surface[data-variant='brand'] {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    padding: var(--space-4) var(--space-3);
+  }
+  .ui-surface[data-variant='brand-mark'] {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--control-md);
+    height: var(--control-md);
+    border-radius: var(--radius-md);
+    background: var(--foreground);
+    color: var(--card);
+    font-size: var(--type-h2-size);
+    line-height: var(--type-h2-line);
+    font-weight: var(--type-h2-weight);
+    letter-spacing: var(--type-h2-tracking);
+  }
+}
+
+@layer components {
+  .ui-surface[data-variant='project-tabs'] {
+    gap: var(--space-2);
   }
 }

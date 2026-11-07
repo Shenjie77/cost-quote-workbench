@@ -1,4 +1,15 @@
-import { Surface, Text } from '@/components/ui/presentation';
+import {
+  Worksheet,
+  WorksheetToolbar,
+  WorksheetMetrics,
+  WorksheetSettings,
+} from '@/components/workbench/worksheet';
+import {
+  Surface,
+  Text,
+  Disclosure,
+  DisclosureSummary,
+} from '@/components/ui/presentation';
 import { SelectField } from '@/components/ui/select-field';
 /** Direct personnel spreadsheet entry with optional year focus and Pool allowances. */
 import { useState } from 'react';
@@ -13,7 +24,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { StatusBadge } from '@/components/workbench/status-badge';
 import { formatSgd } from '@/lib/formatters';
 import {
   YEAR_BUCKETS,
@@ -40,6 +50,8 @@ import { PersonnelColumnSettings } from './personnel-column-settings';
 import {
   movePersonnelRow,
   movePersonnelGroup,
+  deletePersonnelGroup,
+  type PersonnelGroupDelete,
   type PersonnelGroupMove,
   renamePersonnelGroup,
   setPersonnelGroupCategory,
@@ -84,9 +96,10 @@ export function CostInputSheet({
   announce,
   canEditCost,
   tableView,
+  travelControls,
   locked = false,
-  renderNavigation,
 }: {
+  travelControls?: React.ReactNode;
   projectId?: string;
   versionCode?: string;
   rows: CostInputRow[];
@@ -100,8 +113,10 @@ export function CostInputSheet({
   canEditCost?: () => boolean;
   tableView: PersonnelTableView;
   locked?: boolean;
-  renderNavigation?: (viewControls: React.ReactNode) => React.ReactNode;
 }) {
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [showImport, setShowImport] = useState(false);
   const [showBulkEntry, setShowBulkEntry] = useState(false);
   const [copyGroup, setCopyGroup] = useState<{
@@ -112,6 +127,8 @@ export function CostInputSheet({
   const {
     layout: { grouped, yearIndex },
     columnSettings,
+    presentation,
+    setPresentation,
     setGrouped,
     setYearIndex,
   } = tableView;
@@ -225,14 +242,62 @@ export function CostInputSheet({
     setRows((current) => current.filter((entry) => entry.id !== row.id));
     announce(`${row.scope || row.id} deleted.`);
   };
+  const deleteGroup = (request: PersonnelGroupDelete) => {
+    if (
+      locked ||
+      (canEditCost && !canEditCost()) ||
+      !window.confirm(
+        `Delete group ${request.groupName || UNASSIGNED_PERSONNEL_GROUP} and its ${request.rowIds.length} rows? This affects this cost version only.`,
+      )
+    )
+      return;
+    setAllRows((current) => {
+      const next = deletePersonnelGroup(current, allResourceTypes, request);
+      queueMicrotask(() =>
+        announce(
+          next
+            ? 'Group deleted.'
+            : 'The group changed. Review its rows before deleting again.',
+        ),
+      );
+      return next ?? current;
+    });
+  };
   const openNew = () => {
-    if (locked || !resources.some((resource) => resource.active)) return;
+    if (
+      locked ||
+      (canEditCost && !canEditCost()) ||
+      !resources.some((resource) => resource.active)
+    )
+      return;
     const row = changePersonnelBasis(
       blankPersonnelRow(`CI-${crypto.randomUUID()}`, resources),
       inputMode === 'mixed' ? 'sites' : inputMode,
     );
     setAllRows((current) => [row, ...current]);
     announce('Cost row added at the top. Edit its cells directly.');
+  };
+
+  const addGroup = () => {
+    if (
+      locked ||
+      (canEditCost && !canEditCost()) ||
+      !resources.some((resource) => resource.active)
+    )
+      return;
+    const id = `CI-${crypto.randomUUID()}`;
+    setAllRows((current) => {
+      const names = new Set(current.map((row) => row.groupName?.trim()));
+      let number = 1;
+      while (names.has(`Group ${number}`)) number += 1;
+      const row = changePersonnelBasis(
+        blankPersonnelRow(id, resources),
+        inputMode === 'mixed' ? 'sites' : inputMode,
+      );
+      return [{ ...row, groupName: `Group ${number}` }, ...current];
+    });
+    setGrouped(true);
+    announce('Group added. Edit its name and category in the group row.');
   };
 
   const changeMode = (mode: 'sites' | 'mandays') => {
@@ -296,362 +361,390 @@ export function CostInputSheet({
   );
 
   return (
-    <Surface as="section" variant="panel" className="min-w-0">
-      {/* Keep cost health and totals in one scan line instead of separate metric cards. */}
-      <Surface
-        as="header"
-        variant="header"
-        className="flex min-w-0 flex-wrap items-center justify-between"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <h2>HR Cost / 人力成本</h2>
-          {locked ? (
-            <StatusBadge tone="gray">Locked · View only</StatusBadge>
-          ) : (
-            <StatusBadge tone={issues.length ? 'amber' : 'green'}>
-              {issues.length ? `${issues.length} to review` : 'Calculated'}
-            </StatusBadge>
-          )}
-          <Text as="span" tone="muted" textRole="body-small">
-            {rows.length} rows
-          </Text>
-        </div>
-        <Surface
-          as="dl"
-          textRole="body-small"
-          className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1"
-        >
-          <div className="flex items-baseline gap-2">
-            <Text as="dt" tone="muted">
-              Cost · All Years
-            </Text>
-            <Text as="dd" tone="primary" className="tabular-nums">
-              {formatSgd(totalCost)}
-            </Text>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <Text as="dt" tone="muted">
-              Total Mandays
-            </Text>
-            <dd className="tabular-nums">
-              {totalMd.toLocaleString('en-SG', { maximumFractionDigits: 4 })} MD
-            </dd>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <Text as="dt" tone="muted">
-              Included Travel
-            </Text>
-            <dd className="tabular-nums">{formatSgd(includedTravelCost)}</dd>
-          </div>
-        </Surface>
-      </Surface>
-      <PersonnelAllowanceOptions
-        selectedPools={allowancePools}
-        partialLegacy={hasPartialLegacyAllowance(rateSettings, resources)}
-        locked={locked}
-        onToggle={(pool, selected) => {
-          if (locked) return;
-          setRateSettings((current) => {
-            const existing = getAllowancePools(current, resources);
-            return {
-              ...current,
-              allowancePools: selected
-                ? [...new Set([...existing, pool])]
-                : existing.filter((item) => item !== pool),
-            };
-          });
-        }}
+    <>
+      <WorksheetSettings en="Allowance & HQ travel" zh="补贴与 HQ 差旅">
+        <WorksheetToolbar>
+          {' '}
+          <PersonnelAllowanceOptions
+            selectedPools={allowancePools}
+            partialLegacy={hasPartialLegacyAllowance(rateSettings, resources)}
+            locked={locked}
+            onToggle={(pool, selected) => {
+              if (locked) return;
+              setRateSettings((current) => {
+                const existing = getAllowancePools(current, resources);
+                return {
+                  ...current,
+                  allowancePools: selected
+                    ? [...new Set([...existing, pool])]
+                    : existing.filter((item) => item !== pool),
+                };
+              });
+            }}
+          />
+        </WorksheetToolbar>
+        {travelControls}
+      </WorksheetSettings>
+      <WorksheetMetrics
+        items={[
+          { label: 'HR Cost / 人力成本', value: formatSgd(totalCost) },
+          {
+            label: 'Mandays / 人天',
+            value: `${totalMd.toLocaleString('en-SG')} MD`,
+          },
+          {
+            label: 'Included HQ Travel / 已含差旅',
+            value: formatSgd(includedTravelCost),
+          },
+        ]}
       />
-      {showImport && !locked && (
-        <CostImportPanel
-          projectId={projectId}
-          versionCode={versionCode}
-          announce={announce}
-          canApply={() => !locked && (!canEditCost || canEditCost())}
-          rows={rows}
-          setRows={setRows}
-          resources={resources}
-          rates={rateSettings}
-          onClose={() => setShowImport(false)}
-        />
-      )}
-      <Surface variant="sheet-controls">
-        {renderNavigation?.(viewControls)}
-        {/* One wrapping toolbar keeps year selection and entry actions next to the editable grid. */}
-        <Surface
-          as="div"
-          variant="item"
-          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2"
-          aria-label="Cost table controls"
-        >
+      <Worksheet aria-label="HR cost worksheet">
+        <Surface variant="sheet-controls">
+          {/* One wrapping toolbar keeps year selection and entry actions next to the editable grid. */}
           <Surface
             as="div"
-            variant="control-group"
-            aria-label="Cost delivery year"
+            variant="worksheet-toolbar"
+            aria-label="Cost table controls"
           >
-            {[
-              ...YEAR_BUCKETS.map((bucket, index) => ({
-                value: index as PersonnelYear,
-                label: bucket,
-              })),
-              { value: 'all' as PersonnelYear, label: 'All Years' },
-            ].map((year) => (
-              <Button
-                key={year.value}
-                type="button"
-                size="sm"
-                variant={yearIndex === year.value ? 'default' : 'ghost'}
-                className="gap-1"
-                aria-pressed={yearIndex === year.value}
-                onClick={() => setYearIndex(year.value)}
-              >
-                {year.label}
-              </Button>
-            ))}
-          </Surface>
-          <Button
-            type="button"
-            size="sm"
-            className="gap-1"
-            disabled={locked || !resources.some((resource) => resource.active)}
-            onClick={openNew}
-          >
-            <Plus className="size-3" />
-            Add Row
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="gap-1"
-            disabled={locked || !groups.length}
-            onClick={() => openCopyGroup()}
-          >
-            <Copy className="size-3" />
-            Copy Group
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="gap-1"
-            disabled={locked || !resources.some((resource) => resource.active)}
-            onClick={() => setShowBulkEntry(true)}
-          >
-            <ClipboardPaste className="size-3" />
-            Bulk Entry
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="gap-1"
-            disabled={locked}
-            onClick={() => {
-              if (!locked) setShowImport(!showImport);
-            }}
-          >
-            <Upload className="size-3" />
-            Import
-          </Button>
-          <fieldset
-            className="flex min-w-0 flex-wrap items-center gap-2"
-            aria-label="Cost input mode"
-          >
-            <span className="sr-only">Mode</span>
-            <Surface as="div" variant="control-group">
-              {(
-                [
-                  ['sites', 'Sites'],
-                  ['mandays', 'Direct MD'],
-                ] as const
-              ).map(([mode, label]) => (
+            <Surface
+              as="div"
+              variant="control-group"
+              aria-label="Cost delivery year"
+            >
+              {[
+                ...YEAR_BUCKETS.map((bucket, index) => ({
+                  value: index as PersonnelYear,
+                  label: bucket,
+                })),
+                { value: 'all' as PersonnelYear, label: 'All Years' },
+              ].map((year) => (
                 <Button
-                  key={mode}
+                  key={year.value}
                   type="button"
                   size="sm"
-                  variant={inputMode === mode ? 'default' : 'ghost'}
-
-                  aria-pressed={inputMode === mode}
-                  disabled={locked}
-                  title={`Set all cost rows to ${label}`}
-                  onClick={() => changeMode(mode)}
+                  variant={yearIndex === year.value ? 'default' : 'ghost'}
+                  className="gap-1"
+                  aria-pressed={yearIndex === year.value}
+                  onClick={() => setYearIndex(year.value)}
                 >
-                  {label}
+                  {year.label}
                 </Button>
               ))}
             </Surface>
-            {inputMode === 'mixed' && (
-              <Text as="span" tone="muted" textRole="body-small">
-                Mixed
-              </Text>
-            )}
-          </fieldset>
-          {!renderNavigation && viewControls}
+            <Button
+              type="button"
+              size="sm"
+              className="gap-1"
+              disabled={
+                locked || !resources.some((resource) => resource.active)
+              }
+              onClick={openNew}
+            >
+              <Plus className="size-3" />
+              Add Row
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={
+                locked || !resources.some((resource) => resource.active)
+              }
+              onClick={addGroup}
+            >
+              <Plus /> Add Group
+            </Button>
+            <fieldset
+              className="flex min-w-0 flex-wrap items-center gap-2"
+              aria-label="Cost input mode"
+            >
+              <span className="sr-only">Mode</span>
+              <Surface as="div" variant="control-group">
+                {(
+                  [
+                    ['sites', 'Sites'],
+                    ['mandays', 'Direct MD'],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <Button
+                    key={mode}
+                    type="button"
+                    size="sm"
+                    variant={inputMode === mode ? 'default' : 'ghost'}
+
+                    aria-pressed={inputMode === mode}
+                    disabled={locked}
+                    title={`Set all cost rows to ${label}`}
+                    onClick={() => changeMode(mode)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </Surface>
+              {inputMode === 'mixed' && (
+                <Text as="span" tone="muted" textRole="body-small">
+                  Mixed
+                </Text>
+              )}
+            </fieldset>
+          </Surface>
         </Surface>
-      </Surface>
-      <PersonnelLinesTable
-        rows={displayedRows}
-        resources={resources}
-        rates={rateSettings}
-        actualYears={actualYears}
-        yearIndex={yearIndex}
-        grouped={grouped}
-        columns={columnSettings.columns}
-        onMoveRow={applyRowLayout}
-        onRenameGroup={applyRowLayout}
-        onApplyGroupCategory={applyRowLayout}
-        onMoveGroup={applyRowLayout}
-        onCopyGroup={openCopyGroup}
-        locked={locked}
-        announce={announce}
-        onPatch={(id, patch) => {
-          if (locked || (canEditCost && !canEditCost())) return;
-          setAllRows((current) =>
-            patchPersonnelRows(
-              current,
-              id,
-              patch,
-              allResourceTypes,
-              rateSettings,
-            ),
-          );
-        }}
-        onDelete={deleteRow}
-      />
-      <Surface as="div" variant="footer" tone="muted" textRole="body-small">
-        Sites × MD/Site or Direct MD → RE rate × annual uplift × selected
-        allowance + allocated HQ travel. HQ travel is included in Cost once, by
-        resource and year. MD/Site applies to all years for that row. Draft
-        changes save automatically. Subcontract costs are managed in Subcon.
-      </Surface>
-      {copyGroup && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setCopyGroup(null);
+        <WorksheetToolbar>
+          <Text
+            textRole="body-small"
+            tone={issues.length ? 'warning' : 'muted'}
+          >
+            {locked
+              ? 'Locked · View only'
+              : issues.length
+                ? `${issues.length} to review`
+                : 'Calculated'}{' '}
+            · {rows.length} rows
+          </Text>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Surface variant="control-group" aria-label="Worksheet fields">
+              <Button
+                size="sm"
+                variant={presentation === 'entry' ? 'secondary' : 'ghost'}
+                aria-pressed={presentation === 'entry'}
+                onClick={() => setPresentation('entry')}
+              >
+                Entry / 录入
+              </Button>
+              <Button
+                size="sm"
+                variant={presentation === 'detail' ? 'secondary' : 'ghost'}
+                aria-pressed={presentation === 'detail'}
+                onClick={() => setPresentation('detail')}
+              >
+                All fields / 全部字段
+              </Button>
+            </Surface>
+            {viewControls}
+          </div>
+        </WorksheetToolbar>
+        <PersonnelLinesTable
+          collapsedGroups={collapsedGroups}
+          onToggleGroup={(name) =>
+            setCollapsedGroups((current) => {
+              const next = new Set(current);
+              if (next.has(name)) next.delete(name);
+              else next.add(name);
+              return next;
+            })
+          }
+          rows={displayedRows}
+          resources={resources}
+          rates={rateSettings}
+          actualYears={actualYears}
+          yearIndex={yearIndex}
+          grouped={grouped}
+          columns={columnSettings.columns}
+          onMoveRow={applyRowLayout}
+          onRenameGroup={applyRowLayout}
+          onApplyGroupCategory={applyRowLayout}
+          onMoveGroup={applyRowLayout}
+          onDeleteGroup={deleteGroup}
+          onCopyGroup={openCopyGroup}
+          locked={locked}
+          announce={announce}
+          onPatch={(id, patch) => {
+            if (locked || (canEditCost && !canEditCost())) return;
+            setAllRows((current) =>
+              patchPersonnelRows(
+                current,
+                id,
+                patch,
+                allResourceTypes,
+                rateSettings,
+              ),
+            );
           }}
-        >
-          <DialogContent size="sm">
-            <DialogHeader>
-              <DialogTitle>Copy Group</DialogTitle>
-              <DialogDescription>
-                Copy all rows, categories and Y1–Y5 inputs into an independent
-                group.
-              </DialogDescription>
-            </DialogHeader>
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                insertGroupCopy();
+          onDelete={deleteRow}
+        />
+        <Disclosure>
+          <DisclosureSummary>Entry tools / 录入工具</DisclosureSummary>
+          <WorksheetToolbar>
+            {' '}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1"
+              disabled={locked || !groups.length}
+              onClick={() => openCopyGroup()}
+            >
+              <Copy className="size-3" />
+              Copy Group
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1"
+              disabled={
+                locked || !resources.some((resource) => resource.active)
+              }
+              onClick={() => setShowBulkEntry(true)}
+            >
+              <ClipboardPaste className="size-3" />
+              Bulk Entry
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1"
+              disabled={locked}
+              onClick={() => {
+                if (!locked) setShowImport(!showImport);
               }}
             >
-              <Surface
-                as="label"
-                variant="field"
-                textRole="body-main"
-                className="grid"
+              <Upload className="size-3" />
+              Import
+            </Button>
+          </WorksheetToolbar>
+        </Disclosure>
+        {showImport && !locked && (
+          <CostImportPanel
+            projectId={projectId}
+            versionCode={versionCode}
+            announce={announce}
+            canApply={() => !locked && (!canEditCost || canEditCost())}
+            rows={rows}
+            setRows={setRows}
+            resources={resources}
+            rates={rateSettings}
+            onClose={() => setShowImport(false)}
+          />
+        )}
+        {copyGroup && (
+          <Dialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setCopyGroup(null);
+            }}
+          >
+            <DialogContent size="sm">
+              <DialogHeader>
+                <DialogTitle>Copy Group</DialogTitle>
+                <DialogDescription>
+                  Copy all rows, categories and Y1–Y5 inputs into an independent
+                  group.
+                </DialogDescription>
+              </DialogHeader>
+              <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  insertGroupCopy();
+                }}
               >
-                Source group
-                <SelectField
-                  aria-label="Source group"
-                  className="h-9"
-                  value={copyGroup.groupName}
-                  disabled={locked}
-                  onChange={(event) => openCopyGroup(event.target.value)}
+                <Surface
+                  as="label"
+                  variant="field"
+                  textRole="body-main"
+                  className="grid"
                 >
-                  {groups.map((group) => (
-                    <option key={group.groupName} value={group.groupName}>
-                      {group.groupName || UNASSIGNED_PERSONNEL_GROUP} ·{' '}
-                      {group.rows.length} rows
-                    </option>
-                  ))}
-                </SelectField>
-              </Surface>
-              <Surface
-                as="label"
-                variant="field"
-                textRole="body-main"
-                className="grid"
-              >
-                New group name
-                <Input
-                  aria-label="New group name"
-                  value={copyGroup.nextGroupName}
-                  maxLength={200}
-                  required
-                  disabled={locked}
-                  onChange={(event) =>
-                    setCopyGroup({
-                      ...copyGroup,
-                      nextGroupName: event.target.value,
-                    })
-                  }
-                />
-              </Surface>
-              <Text as="p" tone="muted" textRole="body-small">
-                {copyGroup.rowIds.length} rows will be inserted. Edit the copied
-                quantities or scope as needed.
-              </Text>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setCopyGroup(null)}
+                  Source group
+                  <SelectField
+                    aria-label="Source group"
+                    className="h-9"
+                    value={copyGroup.groupName}
+                    disabled={locked}
+                    onChange={(event) => openCopyGroup(event.target.value)}
+                  >
+                    {groups.map((group) => (
+                      <option key={group.groupName} value={group.groupName}>
+                        {group.groupName || UNASSIGNED_PERSONNEL_GROUP} ·{' '}
+                        {group.rows.length} rows
+                      </option>
+                    ))}
+                  </SelectField>
+                </Surface>
+                <Surface
+                  as="label"
+                  variant="field"
+                  textRole="body-main"
+                  className="grid"
                 >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={
-                    locked ||
-                    !copyGroup.nextGroupName.trim() ||
-                    groups.some(
-                      (group) =>
-                        group.groupName === copyGroup.nextGroupName.trim(),
-                    )
-                  }
-                >
-                  Insert Group Copy
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
-      {showBulkEntry && (
-        <PersonnelBulkEntryPage
-          projectId={projectId ?? 'project'}
-          versionCode={versionCode ?? 'draft'}
-          resources={resources}
-          rows={rows}
-          rates={rateSettings}
-          locked={locked}
-          onClose={() => setShowBulkEntry(false)}
-          onConfirm={(newRows, basis) => {
-            if (canEditCost && !canEditCost()) {
-              announce(
-                'A project or cost-version change is in progress. Keep this preview open and try again when it finishes.',
-              );
-              return false;
-            }
-            if (
-              locked ||
-              basis !== personnelBulkBasisFingerprint(resources, rateSettings)
-            ) {
-              announce(
-                'The cost version or its rates changed. Review the table again.',
-              );
-              return false;
-            }
-            setAllRows((current) => mergePersonnelBulkRows(current, newRows));
-            setShowBulkEntry(false);
-            announce(`${newRows.length} cost rows saved.`);
-            return true;
-          }}
-        />
-      )}
-    </Surface>
+                  New group name
+                  <Input
+                    aria-label="New group name"
+                    value={copyGroup.nextGroupName}
+                    maxLength={200}
+                    required
+                    disabled={locked}
+                    onChange={(event) =>
+                      setCopyGroup({
+                        ...copyGroup,
+                        nextGroupName: event.target.value,
+                      })
+                    }
+                  />
+                </Surface>
+                <Text as="p" tone="muted" textRole="body-small">
+                  {copyGroup.rowIds.length} rows will be inserted. Edit the
+                  copied quantities or scope as needed.
+                </Text>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setCopyGroup(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={
+                      locked ||
+                      !copyGroup.nextGroupName.trim() ||
+                      groups.some(
+                        (group) =>
+                          group.groupName === copyGroup.nextGroupName.trim(),
+                      )
+                    }
+                  >
+                    Insert Group Copy
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
+        {showBulkEntry && (
+          <PersonnelBulkEntryPage
+            projectId={projectId ?? 'project'}
+            versionCode={versionCode ?? 'draft'}
+            resources={resources}
+            rows={rows}
+            rates={rateSettings}
+            locked={locked}
+            onClose={() => setShowBulkEntry(false)}
+            onConfirm={(newRows, basis) => {
+              if (canEditCost && !canEditCost()) {
+                announce(
+                  'A project or cost-version change is in progress. Keep this preview open and try again when it finishes.',
+                );
+                return false;
+              }
+              if (
+                locked ||
+                basis !== personnelBulkBasisFingerprint(resources, rateSettings)
+              ) {
+                announce(
+                  'The cost version or its rates changed. Review the table again.',
+                );
+                return false;
+              }
+              setAllRows((current) => mergePersonnelBulkRows(current, newRows));
+              setShowBulkEntry(false);
+              announce(`${newRows.length} cost rows saved.`);
+              return true;
+            }}
+          />
+        )}
+      </Worksheet>
+    </>
   );
 }

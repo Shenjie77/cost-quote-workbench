@@ -129,6 +129,11 @@ export function CostView({
 }) {
   const personnelTableView = usePersonnelTableView(
     `${project.id}:${activeVersion}`,
+    rows.filter(
+      (row) =>
+        resourceTypes.find((resource) => resource.id === row.reTypeId)
+          ?.category !== 'subcontract',
+    ),
   );
   const saveInFlight = useRef(false);
   const [isSavingConfiguration, setSavingConfiguration] = useState(false);
@@ -278,7 +283,7 @@ export function CostView({
   const renderCostTools = (viewControls?: React.ReactNode) => (
     <Surface
       as="div"
-      variant="toolbar"
+      variant="plain"
       className="min-w-0"
       aria-label="Cost tools"
     >
@@ -329,64 +334,10 @@ export function CostView({
 
   const content = (
     <Surface as="div" variant="page" className="min-w-0">
-      <SectionHeading
-        variant="page"
-        title={
-          costView === 'input'
-            ? 'HR Cost'
-            : costView === 'subcontract'
-              ? 'Subcontract'
-              : costView === 'summary'
-                ? 'Cost summary'
-                : 'Version comparison'
-        }
-        titleZh={
-          costView === 'input'
-            ? '人力成本'
-            : costView === 'subcontract'
-              ? '分包成本'
-              : costView === 'summary'
-                ? '成本汇总'
-                : '版本对比'
-        }
-        description="Enter costs in the worksheet; delivery, annual rates and quantities use the same saved version."
-        descriptionZh="直接在工作表中录入，交付日期、年度增幅和数量均保存在当前版本。"
-      />
-      {lockedReason && (
-        <Surface
-          as="output"
-          variant="notice"
-          tone="warning"
-          textRole="body-main"
-          className="block"
-        >
-          {lockedReason} 可查看和导出。
-        </Surface>
-      )}
-      <ContextBand
-        {...projectContext}
-        project={project}
-        proposalNumber={proposalNumber}
-        onProposalNumberChange={onProposalNumberChange}
-        costVersion={activeVersion}
-        latestCostVersion={latestVersion}
-        versionStatus={version?.state || 'Draft'}
-      />
-      {version?.calculationNote ? (
-        <Surface
-          as="output"
-          variant="notice"
-          tone="warning"
-          textRole="body-small"
-          className="block"
-        >
-          {version.calculationNote}
-        </Surface>
-      ) : null}
       {/* A single wrapping strip keeps version selection, status and totals in view. */}
       <Surface
         as="section"
-        variant="toolbar"
+        variant="version-strip"
         className="min-w-0 sm:gap-x-4"
         aria-label="Cost version information"
       >
@@ -559,7 +510,61 @@ export function CostView({
           </Button>
         </Surface>
       </Surface>
-      {costView !== 'input' && renderCostTools()}
+      <SectionHeading
+        variant="page"
+        title={
+          costView === 'input'
+            ? 'HR Cost'
+            : costView === 'subcontract'
+              ? 'Subcontract'
+              : costView === 'summary'
+                ? 'Cost summary'
+                : 'Version comparison'
+        }
+        titleZh={
+          costView === 'input'
+            ? '人力成本'
+            : costView === 'subcontract'
+              ? '分包成本'
+              : costView === 'summary'
+                ? '成本汇总'
+                : '版本对比'
+        }
+        action={renderCostTools()}
+        description="Enter costs in the worksheet; delivery, annual rates and quantities use the same saved version."
+        descriptionZh="直接在工作表中录入，交付日期、年度增幅和数量均保存在当前版本。"
+      />
+      {lockedReason && (
+        <Surface
+          as="output"
+          variant="notice"
+          tone="warning"
+          textRole="body-main"
+          className="block"
+        >
+          {lockedReason} 可查看和导出。
+        </Surface>
+      )}
+      <ContextBand
+        {...projectContext}
+        project={project}
+        proposalNumber={proposalNumber}
+        onProposalNumberChange={onProposalNumberChange}
+        costVersion={activeVersion}
+        latestCostVersion={latestVersion}
+        versionStatus={version?.state || 'Draft'}
+      />
+      {version?.calculationNote ? (
+        <Surface
+          as="output"
+          variant="notice"
+          tone="warning"
+          textRole="body-small"
+          className="block"
+        >
+          {version.calculationNote}
+        </Surface>
+      ) : null}
       {costView === 'input' ? (
         <Surface as="div" variant="page" className="min-w-0">
           <RateAssumptions
@@ -568,7 +573,17 @@ export function CostView({
             setSettings={writeIfUnlocked(setRateSettings)}
           />
           <CostInputSheet
-            renderNavigation={renderCostTools}
+            travelControls={
+              <HQTravelPanel
+                embedded
+                locked={!!lockedReason}
+                announce={announce}
+                rows={rows}
+                resourceTypes={resourceTypes}
+                settings={travelSettings}
+                setSettings={writeIfUnlocked(setTravelSettings)}
+              />
+            }
             projectId={project.id}
             versionCode={activeVersion}
             key={activeVersion}
@@ -583,14 +598,6 @@ export function CostView({
             includedTravelCost={includedTravelCost}
             travelSettings={travelSettings}
             announce={announce}
-          />
-          <HQTravelPanel
-            locked={!!lockedReason}
-            announce={announce}
-            rows={rows}
-            resourceTypes={resourceTypes}
-            settings={travelSettings}
-            setSettings={writeIfUnlocked(setTravelSettings)}
           />
           {travelRows.length > 0 ? (
             <fieldset disabled={!!lockedReason} className="min-w-0">

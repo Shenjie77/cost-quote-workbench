@@ -1,6 +1,11 @@
-import { Surface, Text } from '@/components/ui/presentation';
+import { Surface } from '@/components/ui/presentation';
 import { GroupCostTable } from './components/group-cost-table';
-import { buildGroupCostSummary } from './group-cost-summary';
+import {
+  buildGroupCostSummary,
+  buildGroupCostSections,
+} from './group-cost-summary';
+import { Worksheet, WorksheetMetrics } from '@/components/workbench/worksheet';
+import { TaskTabs } from '@/components/workbench/task-tabs';
 import type { TravelSettings } from './domain';
 import {
   subcontractCostDetails,
@@ -8,9 +13,6 @@ import {
 } from '@/features/cost/subcontract-domain';
 /** Reconciled summary across Scope, BU, consolidated RE Type, and accounts. */
 
-import { BarChart3, Clock3, Database, Gauge } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { KpiCard } from '@/components/workbench/kpi-card';
 import { BreakdownTable } from '@/features/cost/components/breakdown-table';
 import { CostStatementTable } from '@/features/cost/components/cost-statement-table';
 import {
@@ -131,166 +133,106 @@ export function CostSummaryView({
       subcontractStartYear,
     ),
   );
+  const groups = buildGroupCostSummary(
+    rows,
+    resourceTypes,
+    travelSettings,
+    manualCosts,
+    subcontractCost,
+    subcontractStartYear,
+  );
+  const categoryBreakdown = buildGroupCostSections(groups).map((section) => ({
+    name: section.label,
+    nameZh: '',
+    amount: section.totals.total,
+    mandays: section.totals.mandays,
+    share: Number((section.totals.share * 100).toFixed(1)),
+    color: palette[0],
+  }));
   return (
-    <Surface as="div" variant="page" className="min-w-0">
-      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          label="Total Cost with Risk"
-          labelZh="含风险总成本"
-          value={formatSgd(statementValues.totalWithRisk)}
-          note="Sales Cost + Risk Contingency"
-          noteZh="销售成本 + 风险准备金"
-          icon={BarChart3}
+    <Surface variant="page">
+      <WorksheetMetrics
+        items={[
+          {
+            label: 'Total with risk / 含风险总成本',
+            value: formatSgd(statementValues.totalWithRisk),
+          },
+          {
+            label: 'Mandays / 人天',
+            value: totalMandays.toLocaleString('en-SG'),
+          },
+          { label: 'Average / MD', value: formatSgd(averageCost) },
+          { label: 'Scope / BU', value: `${scopeCount} / ${buCount}` },
+        ]}
+      />
+      <Worksheet aria-label="Multidimensional cost worksheet">
+        <TaskTabs
+          defaultTab="statement"
+          items={[
+            {
+              id: 'statement',
+              en: 'Cost statement',
+              zh: '成本报表',
+              content: (
+                <CostStatementTable
+                  readOnly={readOnly}
+                  rows={rows}
+                  resourceTypes={resourceTypes}
+                  travelCost={travelCost}
+                  travelSettings={travelSettings}
+                  manualCosts={manualCosts}
+                  subcontractCost={subcontractCost}
+                  subcontractStartYear={subcontractStartYear}
+                  setManualCosts={setManualCosts}
+                />
+              ),
+            },
+            {
+              id: 'category',
+              en: 'Category',
+              zh: '分类汇总',
+              content: <BreakdownTable items={categoryBreakdown} />,
+            },
+            {
+              id: 'group',
+              en: 'Group',
+              zh: '分组汇总',
+              content: (
+                <GroupCostTable
+                  readOnly={readOnly}
+                  manualCosts={manualCosts}
+                  setManualCosts={setManualCosts}
+                  items={groups}
+                />
+              ),
+            },
+            {
+              id: 'bu',
+              en: 'BU',
+              zh: 'BU 汇总',
+              content: <BreakdownTable items={buBreakdown} />,
+            },
+            {
+              id: 'resource',
+              en: 'Resource & level',
+              zh: '资源与级别',
+              content: <BreakdownTable items={resourceBreakdown} />,
+            },
+            {
+              id: 'scope',
+              en: 'Scope',
+              zh: '工作范围',
+              content: <BreakdownTable items={scopeBreakdown} />,
+            },
+            {
+              id: 'subcontract',
+              en: 'Subcontract',
+              zh: '分包汇总',
+              content: <BreakdownTable items={subcontractBreakdown} />,
+            },
+          ]}
         />
-        <KpiCard
-          label="Total Mandays"
-          labelZh="总人天"
-          value={`${totalMandays.toLocaleString('en-SG')} MD`}
-          note="Sites × MD / Site or Direct MD"
-          noteZh="站点数 × 单站人天或直接人天"
-          icon={Clock3}
-          tone="blue"
-        />
-        <KpiCard
-          label="Average Cost / MD"
-          labelZh="平均人天成本"
-          value={formatSgd(averageCost)}
-          note="Total cost with risk divided by mandays"
-          noteZh="含风险总成本 ÷ 总人天"
-          icon={Gauge}
-          tone="green"
-        />
-        <KpiCard
-          label="Input Scopes"
-          labelZh="Scope 数量"
-          value={String(scopeCount)}
-          note={`Across ${buCount} business units`}
-          noteZh={`覆盖 ${buCount} 个业务部`}
-          icon={Database}
-          tone="gray"
-        />
-      </div>
-      <Surface as="section" variant="panel" className="min-w-0 overflow-hidden">
-        <Tabs defaultValue="statement">
-          <Surface
-            as="div"
-            variant="item"
-            className="flex min-w-0 flex-col gap-4"
-          >
-            <div>
-              <Text as="p" tone="primary" textRole="body-small">
-                02
-              </Text>
-              <h2 className="mt-1">
-                Multidimensional Summary{' '}
-                <Text
-                  as="span"
-                  tone="muted"
-                  textRole="body-small"
-                  className="ml-1"
-                >
-                  多维成本汇总
-                </Text>
-              </h2>
-              <Text as="p" tone="muted" textRole="body-small" className="mt-2">
-                Dimensions include risk and reference Cost Statement accounts;
-                Subcon shows the 2.3.2 breakdown. /
-                各维度含风险并引用报表科目；分包页对应 2.3.2。
-              </Text>
-            </div>
-            <TabsList
-              variant="line"
-              className="h-auto max-w-full flex-wrap justify-start gap-x-2 gap-y-1"
-            >
-              <TabsTrigger value="statement">
-                Cost Statement{' '}
-                <Text as="span" textRole="body-small">
-                  成本报表
-                </Text>
-              </TabsTrigger>
-              <TabsTrigger value="group">Group</TabsTrigger>
-              <TabsTrigger value="scope">Scope</TabsTrigger>
-              <TabsTrigger value="bu">BU</TabsTrigger>
-              <TabsTrigger value="resource-type">
-                RE Type & Level{' '}
-                <Text as="span" textRole="body-small">
-                  资源类型与级别
-                </Text>
-              </TabsTrigger>
-              <TabsTrigger value="subcontract">Subcon</TabsTrigger>
-            </TabsList>
-          </Surface>
-          <TabsContent value="group">
-            <GroupCostTable
-              readOnly={readOnly}
-              manualCosts={manualCosts}
-              setManualCosts={setManualCosts}
-              items={buildGroupCostSummary(
-                rows,
-                resourceTypes,
-                travelSettings,
-                manualCosts,
-                subcontractCost,
-                subcontractStartYear,
-              )}
-            />
-          </TabsContent>
-          <TabsContent value="scope">
-            <BreakdownTable items={scopeBreakdown} />
-          </TabsContent>
-          <TabsContent value="bu">
-            <BreakdownTable items={buBreakdown} />
-          </TabsContent>
-          <TabsContent value="resource-type">
-            <BreakdownTable items={resourceBreakdown} />
-          </TabsContent>
-          <TabsContent value="subcontract">
-            <Surface
-              as="div"
-              variant="item"
-              className="flex flex-wrap items-center justify-between gap-2"
-            >
-              <div>
-                <Text as="p" textRole="body-main">
-                  2.3.2 · Subcontract Cost
-                </Text>
-                <Text
-                  as="p"
-                  tone="muted"
-                  textRole="body-small"
-                  className="mt-1"
-                >
-                  BOQ scopes and preserved legacy packages /
-                  分包条目及历史合作成本
-                </Text>
-              </div>
-              <Text as="p" textRole="h3" className="tabular-nums">
-                {formatSgd(statementValues.subcontract)}
-              </Text>
-            </Surface>
-            {subcontractBreakdown.length ? (
-              <BreakdownTable items={subcontractBreakdown} />
-            ) : (
-              <Surface as="p" variant="empty">
-                No subcontract costs in this version.
-              </Surface>
-            )}
-          </TabsContent>
-          <TabsContent value="statement">
-            <CostStatementTable
-              readOnly={readOnly}
-              rows={rows}
-              resourceTypes={resourceTypes}
-              travelCost={travelCost}
-              travelSettings={travelSettings}
-              manualCosts={manualCosts}
-              subcontractCost={subcontractCost}
-              subcontractStartYear={subcontractStartYear}
-              setManualCosts={setManualCosts}
-            />
-          </TabsContent>
-        </Tabs>
-      </Surface>
+      </Worksheet>
     </Surface>
   );
 }

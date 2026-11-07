@@ -51,7 +51,7 @@
     border-color: var(--border);
   }
   .ui-button-navigation {
-    min-height: var(--control-md);
+    min-height: var(--control-lg);
     color: var(--sidebar-foreground);
     background: transparent;
     border-color: transparent;
@@ -207,6 +207,9 @@
     background: var(--muted);
   }
   .ui-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
     width: 100%;
     caption-side: bottom;
     font-size: var(--type-body-small-size);
@@ -234,7 +237,7 @@
   }
   .ui-table-row[data-tone='total'],
   .ui-table-row[data-tone='header'] {
-    --table-row-background: var(--primary);
+    --table-row-background: var(--report-header);
     background: var(--table-row-background);
     color: var(--primary-foreground);
   }
@@ -257,6 +260,10 @@
     vertical-align: middle;
     text-align: left;
     white-space: nowrap;
+    border-bottom: var(--border-width) solid var(--grid);
+  }
+  .wb-table-scroll {
+    container-type: inline-size;
   }
   .ui-table-head {
     color: inherit;
@@ -474,4 +481,25 @@
     100dvh - var(--workbench-header-height, var(--space-16)) - var(--space-8)
   );
   min-height: var(--formula-workspace-min-height);
+}
+
+@layer components {
+  .ui-surface[data-variant='control-group'] > .ui-button[aria-pressed='true'],
+  .ui-button[role='tab'][aria-selected='true'] {
+    background: var(--foreground);
+    border-color: var(--foreground);
+    color: var(--card);
+  }
+}
+
+@layer components {
+  .ui-table-head[data-column='report-item'] {
+    width: var(--column-report-item);
+  }
+  .ui-table-head[data-column='source'] {
+    width: var(--column-source);
+  }
+  .ui-table-head[data-column='amount'] {
+    width: var(--column-amount);
+  }
 }

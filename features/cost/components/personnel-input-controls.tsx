@@ -1,3 +1,4 @@
+import { FieldSurfaceProvider } from '@/components/ui/field-surface';
 import { Text, Surface } from '@/components/ui/presentation';
 import { SelectField } from '@/components/ui/select-field';
 import { CheckInput } from '@/components/ui/check-input';
@@ -37,6 +38,7 @@ import {
 } from '../domain';
 import type {
   PersonnelGroupMove,
+  PersonnelGroupDelete,
   PersonnelGroupCategoryChange,
 } from '../personnel-row-layout';
 import { isLegacySubcontractRow } from '../personnel-cost-rows';
@@ -48,8 +50,6 @@ import {
 } from '../personnel-columns';
 import {
   getPersonnelAnnualColumn as annualColumn,
-  getPersonnelAnnualColumnLabel,
-  getPersonnelHeaderSegments,
   groupPersonnelRows,
   resolvePersonnelTableColumns,
   UNASSIGNED_PERSONNEL_GROUP,
@@ -448,7 +448,10 @@ export function PersonnelLinesTable({
   onRenameGroup,
   onApplyGroupCategory,
   onMoveGroup,
+  onDeleteGroup,
   onCopyGroup,
+  collapsedGroups = new Set<string>(),
+  onToggleGroup,
   locked = false,
   announce,
 }: {
@@ -465,7 +468,10 @@ export function PersonnelLinesTable({
   onRenameGroup?: (rename: PersonnelGroupRename) => void;
   onApplyGroupCategory?: (change: PersonnelGroupCategoryChange) => void;
   onMoveGroup?: (move: PersonnelGroupMove) => void;
+  onDeleteGroup?: (request: PersonnelGroupDelete) => void;
   onCopyGroup?: (groupName: string) => void;
+  collapsedGroups?: ReadonlySet<string>;
+  onToggleGroup?: (groupName: string) => void;
   locked?: boolean;
   announce: (message: string) => void;
 }) {
@@ -474,7 +480,6 @@ export function PersonnelLinesTable({
     yearIndex,
   );
   const hasAnnual = columns.some((id) => annualColumn(id));
-  const segments = getPersonnelHeaderSegments(columns);
   const groups = grouped ? groupPersonnelRows(rows) : [];
   const entries: PersonnelDisplayEntry[] = grouped
     ? groups.flatMap((group): PersonnelDisplayEntry[] => [
@@ -713,6 +718,8 @@ export function PersonnelLinesTable({
         <div className="flex h-8 items-center justify-center gap-0">
           <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             draggable={!locked && !!onMoveRow}
             disabled={locked || !onMoveRow}
             aria-label={`Drag cost row ${row.id}`}
@@ -815,56 +822,36 @@ export function PersonnelLinesTable({
         effort directly.
       </caption>
       <TableHeader>
-        <TableRow tone="subtotal" className="h-8">
-          {segments.map((segment, segmentIndex) =>
-            segment.index === undefined ? (
+        <TableRow>
+          {columns.map((id) => {
+            const annual = annualColumn(id);
+            return (
               <TableHead
-                key={`${segment.ids[0]}:${segmentIndex}`}
-                rowSpan={hasAnnual ? 2 : 1}
-                data-personnel-column={segment.ids[0]}
-                style={{
-                  width: columnWidth(segment.ids[0]),
-                  minWidth: columnWidth(segment.ids[0]),
-                  maxWidth: columnWidth(segment.ids[0]),
-                }}
-                className={`h-8 ${segment.ids[0] === 'action' ? 'sm:sticky sm:right-0 z-20' : segment.ids[0] === 'scope' && columns[0] === 'scope' ? 'sm:sticky sm:left-0 z-20' : ''}`}
+                key={id}
+                data-personnel-column={id}
+                className={
+                  id === 'action' ? 'sm:sticky sm:right-0 z-20' : undefined
+                }
+                style={{ width: columnWidth(id), minWidth: columnWidth(id) }}
+                title={
+                  annual
+                    ? `${YEAR_BUCKETS[annual.index]} · ${actualYears[annual.index] ?? 'Set dates'}`
+                    : undefined
+                }
+                variant={
+                  annual ||
+                  ['mdPerSite', 'totalCost', 'totalMd', 'totalSites'].includes(
+                    id,
+                  )
+                    ? 'numeric'
+                    : 'default'
+                }
               >
-                {getPersonnelColumnSpec(segment.ids[0])?.label}
+                {getPersonnelColumnSpec(id).label}
               </TableHead>
-            ) : (
-              <TableHead
-                key={`year:${segmentIndex}`}
-                colSpan={segment.ids.length}
-                className="h-8 text-center"
-              >
-                {YEAR_BUCKETS[segment.index]}{' '}
-                <Text as="span" tone="muted">
-                  · {actualYears[segment.index] ?? 'Set dates'}
-                </Text>
-              </TableHead>
-            ),
-          )}
+            );
+          })}
         </TableRow>
-        {hasAnnual && (
-          <TableRow tone="subtotal" className="h-8">
-            {columns
-              .filter((id) => annualColumn(id))
-              .map((id) => {
-                const annual = annualColumn(id)!;
-                return (
-                  <TableHead
-                    variant="numeric"
-                    key={id}
-                    data-personnel-column={id}
-                    style={{ minWidth: columnWidth(id) }}
-                    className="h-8 text-right"
-                  >
-                    {getPersonnelAnnualColumnLabel(annual.field)}
-                  </TableHead>
-                );
-              })}
-          </TableRow>
-        )}
       </TableHeader>
       <TableBody>
         {!hasAnnual && (
@@ -917,185 +904,239 @@ export function PersonnelLinesTable({
                   });
                 }}
               >
-                <TableCell colSpan={columns.length} className="h-8">
-                  <Surface
-                    as="form"
-                    variant="body"
-                    className="sticky left-2 inline-flex max-w-[calc(100vw-4rem)] flex-wrap items-center gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (locked || !onRenameGroup) return;
-                      const value = (
-                        event.currentTarget.elements.namedItem(
-                          'groupName',
-                        ) as HTMLInputElement | null
-                      )?.value;
-                      if (value === undefined || value.trim().length > 200)
-                        return;
-                      onRenameGroup({
-                        groupName: entry.groupName,
-                        nextGroupName: value.trim(),
-                        rowIds: [...entry.rowIds],
-                      });
-                    }}
-                  >
-                    <Input
-                      variant="grid"
-                      name="groupName"
-                      aria-label={`Group name ${title}`}
-                      defaultValue={entry.groupName}
-                      placeholder="Unassigned Group"
-                      title={title}
-                      maxLength={200}
-                      disabled={locked || !onRenameGroup}
-                      className="w-[260px]"
-                    />
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1"
-                      disabled={locked || !onRenameGroup}
-                      aria-label={`Save group name ${title}`}
-                      title="Renaming to an existing group merges these rows into it."
-                    >
-                      <Save className="size-3" />
-                      Save / Merge
-                    </Button>
-                    <Input
-                      key={JSON.stringify(categoryValues)}
-                      name="groupCategory"
-                      aria-label={`Category for group ${title}`}
-                      defaultValue={category}
-                      placeholder={
-                        categoryValues.length > 1
-                          ? 'Mixed / 多个分类'
-                          : 'Category'
-                      }
-                      maxLength={120}
-                      disabled={locked || !onApplyGroupCategory}
-                      variant="grid"
-                      title={`Category for group ${title}`}
-                      className="w-40"
-                      onKeyDown={(event) => {
-                        if (event.key !== 'Enter') return;
+                <TableCell colSpan={columns.length} variant="editable">
+                  <FieldSurfaceProvider value="form">
+                    <Surface
+                      as="form"
+                      variant="worksheet-group"
+                      className="sticky left-0"
+                      onSubmit={(event) => {
                         event.preventDefault();
-                        if (!locked)
-                          onApplyGroupCategory?.({
-                            groupName: entry.groupName,
-                            rowIds: [...entry.rowIds],
-                            category: event.currentTarget.value,
-                          });
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1"
-                      disabled={locked || !onApplyGroupCategory}
-                      aria-label={`Apply category to group ${title}`}
-                      onClick={(event) => {
-                        if (locked || !onApplyGroupCategory) return;
-                        const input = event.currentTarget
-                          .closest('form')
-                          ?.elements.namedItem(
-                            'groupCategory',
-                          ) as HTMLInputElement | null;
-                        if (input)
-                          onApplyGroupCategory({
-                            groupName: entry.groupName,
-                            rowIds: [...entry.rowIds],
-                            category: input.value,
-                          });
+                        if (locked || !onRenameGroup) return;
+                        const value = (
+                          event.currentTarget.elements.namedItem(
+                            'groupName',
+                          ) as HTMLInputElement | null
+                        )?.value;
+                        if (value === undefined || value.trim().length > 200)
+                          return;
+                        onRenameGroup({
+                          groupName: entry.groupName,
+                          nextGroupName: value.trim(),
+                          rowIds: [...entry.rowIds],
+                        });
                       }}
                     >
-                      Apply to group / 应用组内
-                    </Button>
-                    {(['up', 'down'] as const).map((direction) => {
-                      const index = groups.findIndex(
-                        (group) => group.groupName === entry.groupName,
-                      );
-                      const target =
-                        groups[index + (direction === 'up' ? -1 : 1)];
-                      const Icon = direction === 'up' ? ArrowUp : ArrowDown;
-                      return (
-                        <Button
-                          key={direction}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="w-6"
-                          aria-label={`Move group ${title} ${direction}`}
-                          title={
-                            direction === 'up'
-                              ? 'Move entire group up'
-                              : 'Move entire group down'
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Expand or collapse group ${title}`}
+                        aria-expanded={!collapsedGroups.has(entry.groupName)}
+                        onClick={() => onToggleGroup?.(entry.groupName)}
+                      >
+                        {collapsedGroups.has(entry.groupName) ? '+' : '−'}
+                      </Button>
+                      <Surface
+                        as="label"
+                        variant="inline-field"
+                        className="flex items-center"
+                      >
+                        <Text textRole="body-small">Group</Text>
+                        <Input
+                          variant="default"
+                          name="groupName"
+                          aria-label={`Group name ${title}`}
+                          defaultValue={entry.groupName}
+                          placeholder="Unassigned Group"
+                          title={title}
+                          maxLength={200}
+                          disabled={locked || !onRenameGroup}
+                          className="w-36"
+                        />
+                      </Surface>
+                      <Button
+                        type="submit"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={locked || !onRenameGroup}
+                        aria-label={`Save group name ${title}`}
+                        title="Renaming to an existing group merges these rows into it."
+                      >
+                        <Save className="size-3" />
+                        <span className="sr-only">Save / Merge</span>
+                      </Button>
+                      <Surface
+                        as="label"
+                        variant="inline-field"
+                        className="flex items-center"
+                      >
+                        <Text textRole="body-small">Category</Text>
+                        <Input
+                          key={JSON.stringify(categoryValues)}
+                          name="groupCategory"
+                          aria-label={`Category for group ${title}`}
+                          defaultValue={category}
+                          placeholder={
+                            categoryValues.length > 1
+                              ? 'Mixed / 多个分类'
+                              : 'Category'
                           }
-                          disabled={locked || !onMoveGroup || !target}
-                          onClick={() => {
-                            if (locked || !onMoveGroup || !target) return;
-                            onMoveGroup({
-                              groupName: entry.groupName,
-                              targetGroupName: target.groupName,
-                              direction,
-                              rowIds: [...entry.rowIds],
-                            });
+                          maxLength={120}
+                          disabled={locked || !onApplyGroupCategory}
+                          variant="default"
+                          title={`Category for group ${title}`}
+                          className="w-36"
+                          onKeyDown={(event) => {
+                            if (event.key !== 'Enter') return;
+                            event.preventDefault();
+                            if (!locked)
+                              onApplyGroupCategory?.({
+                                groupName: entry.groupName,
+                                rowIds: [...entry.rowIds],
+                                category: event.currentTarget.value,
+                              });
                           }}
-                        >
-                          <Icon className="size-3" />
-                        </Button>
-                      );
-                    })}
-                    {onCopyGroup && (
+                        />
+                      </Surface>
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         className="gap-1"
-                        aria-label={`Copy group ${title}`}
-                        disabled={locked}
-                        onClick={() => {
-                          if (!locked) onCopyGroup(entry.groupName);
+                        disabled={locked || !onApplyGroupCategory}
+                        aria-label={`Apply category to group ${title}`}
+                        onClick={(event) => {
+                          if (locked || !onApplyGroupCategory) return;
+                          const input = event.currentTarget
+                            .closest('form')
+                            ?.elements.namedItem(
+                              'groupCategory',
+                            ) as HTMLInputElement | null;
+                          if (input)
+                            onApplyGroupCategory({
+                              groupName: entry.groupName,
+                              rowIds: [...entry.rowIds],
+                              category: input.value,
+                            });
                         }}
                       >
-                        <Copy className="size-3" />
-                        Copy Group
+                        Apply / 应用
                       </Button>
-                    )}
-                    <Text
-                      as="span"
-                      tone="muted"
-                      textRole="body-small"
-                      className="shrink-0"
-                    >
-                      {entry.rowIds.length}{' '}
-                      {entry.rowIds.length === 1 ? 'row' : 'rows'}
-                    </Text>
-                    <Text
-                      aria-label={`Group totals ${title}`}
-                      as="span"
-                      textRole="body-small"
-                      className="financial-numeral inline-flex flex-wrap items-center gap-x-3 gap-y-1"
-                    >
-                      <Text as="span" tone="muted">
-                        {yearIndex === 'all'
-                          ? 'All Years'
-                          : YEAR_BUCKETS[yearIndex]}
+                      {(['up', 'down'] as const).map((direction) => {
+                        const index = groups.findIndex(
+                          (group) => group.groupName === entry.groupName,
+                        );
+                        const target =
+                          groups[index + (direction === 'up' ? -1 : 1)];
+                        const Icon = direction === 'up' ? ArrowUp : ArrowDown;
+                        return (
+                          <Button
+                            key={direction}
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="w-6"
+                            aria-label={`Move group ${title} ${direction}`}
+                            title={
+                              direction === 'up'
+                                ? 'Move entire group up'
+                                : 'Move entire group down'
+                            }
+                            disabled={locked || !onMoveGroup || !target}
+                            onClick={() => {
+                              if (locked || !onMoveGroup || !target) return;
+                              onMoveGroup({
+                                groupName: entry.groupName,
+                                targetGroupName: target.groupName,
+                                direction,
+                                rowIds: [...entry.rowIds],
+                              });
+                            }}
+                          >
+                            <Icon className="size-3" />
+                          </Button>
+                        );
+                      })}
+                      {onDeleteGroup && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete group ${title}`}
+                          title="Delete group and its rows"
+                          disabled={locked}
+                          onClick={() => {
+                            if (!locked)
+                              onDeleteGroup({
+                                groupName: entry.groupName,
+                                rowIds: [...entry.rowIds],
+                              });
+                          }}
+                        >
+                          <Trash2 />
+                        </Button>
+                      )}
+                      {onCopyGroup && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1"
+                          aria-label={`Copy group ${title}`}
+                          disabled={locked}
+                          onClick={() => {
+                            if (!locked) onCopyGroup(entry.groupName);
+                          }}
+                        >
+                          <Copy className="size-3" />
+                          Copy
+                        </Button>
+                      )}
+                      <Text
+                        as="span"
+                        tone="muted"
+                        textRole="body-small"
+                        className="shrink-0"
+                      >
+                        {entry.rowIds.length}{' '}
+                        {entry.rowIds.length === 1 ? 'row' : 'rows'}
                       </Text>
-                      <span>
-                        Cost <strong>S$ {money(entry.cost)}</strong>
-                      </span>
-                      <span>
-                        Mandays <strong>{number(entry.mandays)} MD</strong>
-                      </span>
-                    </Text>
-                  </Surface>
+                      <Text
+                        aria-label={`Group totals ${title}`}
+                        as="span"
+                        textRole="body-small"
+                        className="financial-numeral inline-flex flex-wrap items-center gap-x-3 gap-y-1"
+                      >
+                        <span
+                          title={
+                            yearIndex === 'all'
+                              ? 'All Years'
+                              : YEAR_BUCKETS[yearIndex]
+                          }
+                        >
+                          <span className="sr-only">
+                            {yearIndex === 'all'
+                              ? 'All Years'
+                              : YEAR_BUCKETS[yearIndex]}{' '}
+                            Mandays{' '}
+                          </span>
+                          {number(entry.mandays)} MD
+                        </span>
+                        <strong>
+                          <span className="sr-only">Cost </span>S${' '}
+                          {money(entry.cost)}
+                        </strong>
+                      </Text>
+                    </Surface>
+                  </FieldSurfaceProvider>
                 </TableCell>
               </TableRow>
             );
           }
           const row = entry.row;
+          if (grouped && collapsedGroups.has(row.groupName?.trim() || ''))
+            return null;
           return (
             <TableRow
               key={`row:${row.id}`}

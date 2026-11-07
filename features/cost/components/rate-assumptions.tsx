@@ -17,10 +17,12 @@ export function RateAssumptions({
   settings,
   setSettings,
   locked = false,
+  embedded = false,
 }: {
   settings: RateSettings;
   setSettings: React.Dispatch<React.SetStateAction<RateSettings>>;
   locked?: boolean;
+  embedded?: boolean;
 }) {
   const [annualDetailsOpen, setAnnualDetailsOpen] = useState(false);
   const y1Year = getY1Year(settings);
@@ -34,21 +36,16 @@ export function RateAssumptions({
   return (
     <Surface
       as="section"
-      variant="panel"
+      variant={embedded ? 'plain' : 'sheet'}
       className="min-w-0 overflow-hidden"
       aria-label="Delivery and labour rate assumptions"
     >
       {/* Delivery dates stay beside the table; less frequent rate controls expand on request. */}
       <Surface as="header" variant="header" className="min-w-0 sm:gap-x-4">
-        <h2>Delivery & Rates</h2>
         {/* Date editors stay mounted and become an explicit settings row on narrow screens. */}
         <div
           id="delivery-date-settings"
-          className={
-            annualDetailsOpen || !settings.tdStart
-              ? 'order-last grid w-full grid-cols-1 gap-2 min-[480px]:grid-cols-3'
-              : 'hidden'
-          }
+          className="flex min-w-0 flex-wrap items-center gap-3"
         >
           {(
             [
@@ -83,6 +80,33 @@ export function RateAssumptions({
               />
             </Surface>
           ))}
+          <Surface
+            as="label"
+            variant="inline-field"
+            tone="muted"
+            textRole="body-small"
+            className="flex min-w-0 items-center whitespace-nowrap"
+            htmlFor="default-uplift"
+          >
+            Default Uplift %
+            <PercentageInput
+              id="default-uplift"
+              min={-100}
+              max={1000}
+              step="any"
+              className={`${inputClass} w-24 text-right`}
+              value={settings.defaultUplift}
+              disabled={locked}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                change((current) => ({
+                  ...current,
+                  defaultUplift: value,
+                  annualUplifts: [value, value, value, value, value],
+                }));
+              }}
+            />
+          </Surface>
         </div>
 
         <Text
@@ -95,24 +119,26 @@ export function RateAssumptions({
             ? 'Set delivery start to map Y1–Y5'
             : `Y1 ${y1Year} → Y5 ${y1Year + 4}`}
         </Text>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="gap-1"
-          aria-expanded={annualDetailsOpen}
-          aria-controls="annual-rate-details delivery-date-settings"
-          onClick={() => setAnnualDetailsOpen(!annualDetailsOpen)}
-        >
-          Delivery / Rate settings
-          <Text
-            as={ChevronDown}
-            tone={'inherit'}
-            className={`size-3  ${annualDetailsOpen ? 'rotate-180' : ''}`}
-          />
-        </Button>
+        {!embedded && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1"
+            aria-expanded={annualDetailsOpen}
+            aria-controls="annual-rate-details delivery-date-settings"
+            onClick={() => setAnnualDetailsOpen(!annualDetailsOpen)}
+          >
+            Annual Rate settings / 年度增幅明细
+            <Text
+              as={ChevronDown}
+              tone={'inherit'}
+              className={`size-3  ${annualDetailsOpen ? 'rotate-180' : ''}`}
+            />
+          </Button>
+        )}
       </Surface>
-      {annualDetailsOpen && (
+      {(embedded || annualDetailsOpen) && (
         <Surface id="annual-rate-details" as="div" variant="footer">
           <Surface
             as="div"
@@ -142,33 +168,6 @@ export function RateAssumptions({
                     baseYear: Number(event.target.value),
                   }))
                 }
-              />
-            </Surface>
-            <Surface
-              as="label"
-              variant="inline-field"
-              tone="muted"
-              textRole="body-small"
-              className="flex min-w-0 items-center whitespace-nowrap"
-              htmlFor="default-uplift"
-            >
-              Default Uplift %
-              <PercentageInput
-                id="default-uplift"
-                min={-100}
-                max={1000}
-                step="any"
-                className={`${inputClass} w-24 text-right`}
-                value={settings.defaultUplift}
-                disabled={locked}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  change((current) => ({
-                    ...current,
-                    defaultUplift: value,
-                    annualUplifts: [value, value, value, value, value],
-                  }));
-                }}
               />
             </Surface>
           </Surface>

@@ -57,12 +57,6 @@ export function ProjectFilesPage({
       />
 
       <Surface variant="sheet">
-        <Disclosure>
-          <DisclosureSummary>
-            {label('Archive location settings', '归档位置设置')}
-          </DisclosureSummary>
-          <ArchiveSettingsPanel disabled={busy} />
-        </Disclosure>
         <ProjectFilesPanel
           embedded
           toolbar={
@@ -151,6 +145,12 @@ export function ProjectFilesPage({
           filterCategory={category || undefined}
           onUploadingChange={uploadingChanged}
         />
+        <Disclosure>
+          <DisclosureSummary>
+            {label('Archive location settings', '归档位置设置')}
+          </DisclosureSummary>
+          <ArchiveSettingsPanel disabled={busy} />
+        </Disclosure>
       </Surface>
     </Surface>
   );

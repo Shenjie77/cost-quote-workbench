@@ -8,6 +8,12 @@
   --font-workbench-mono: var(--font-workbench-sans);
   --background: #f7f8fa;
   --foreground: #252b35;
+  --report-header: #203747;
+  --report-risk: #eef6f5;
+  --project-picker-width: 180px;
+  --column-report-item: 320px;
+  --column-source: 224px;
+  --column-amount: 144px;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
@@ -92,7 +98,7 @@
   --type-body-small-weight: 400;
   --type-body-small-tracking: 0em;
   --page-max-width: 1800px;
-  --page-padding: var(--space-4);
+  --page-padding: var(--space-5);
   --section-gap: var(--space-3);
   --module-padding: var(--space-3);
   --header-gap: var(--space-2);
@@ -102,6 +108,7 @@
   --control-touch: 44px;
   --sidebar-width: 164px;
   --dialog-sm: 400px;
+  --option-column-min: 256px;
   --dialog-md: 640px;
   --dialog-lg: 960px;
   --dialog-xl: 1280px;

@@ -1,0 +1,22 @@
+{
+  "reference": "Approved full-site interface served on port 3002, verified 2026-11-07",
+  "sha256": {
+    "index.html": "bba6da962d98196c6b92643b680dfb031738813bd8797b4009d85909dea26163",
+    "tokens.css": "18ef60528585002bdd3af71d38fdf434e9e99847610d19080bb7ad959138fb89",
+    "design.css": "b1908f452fcffb2e06d7119ae92fcbf2a43407b7b8692a6a05d76455ab490ccc",
+    "ui.js": "763837bb128448af7f0b13751bdb15e38aaf756131eed5ba3185de7f280ab841",
+    "app.js": "83d2b39b18b74a454ce145a634e8d035ddce97e8a8ea7b71af15332c688e0262",
+    "i18n.js": "bcb1d04d6e4c512b996ffba71a53d9d311444ac1543531835d29c875f9b223ac",
+    "cost-grid-view.js": "2e621869e88e8b84c08a806d630a297ba14c9d1e64f3cacebf8dceb5fbd68677",
+    "summary-view.js": "1535a93899ffdad2575d891e986c6158020476788e41a6cc3367b77bec53a60c",
+    "subcontract-view.js": "b38113eb147243c9f98ab5469e24a8c1d1d356e10b72089850fd8414a4503469",
+    "pricing-view.js": "bfbe7b0ad7c397b94e35412e4043c25329a82352209411678de977e369231634",
+    "live-views.js": "ed27c0f4c35c6d51b30234d9e2e5b3e186a4f8fb78a45a70c9316bb79575387a",
+    "rates-view.js": "332d6db24324d8d9d62b30a226126a6bfcaa6ff418b7785725d4cd7d67be58c6",
+    "project-info-view.js": "ad86164090ce848eda46a8682f4caa1b43ef9cfc955f1ae8c3abc254f9d1b84a",
+    "files-view.js": "efa75883bffb3e4de5536d20ac104691135d44e32432d2f75827146d7f1b4bc2",
+    "version-view.js": "112ce71150d3c91d1ab17075535a4910fbe46b4dc9f8cd65d4f30bb293e283cd",
+    "cpq-view.js": "d4716309b61db75488d6f3f5b290bacb7e6d2bfe59fdf71eebe43af0d91d695f",
+    "audit-view.js": "63883810ec07585010c6393769be19a859addf239a28f18941d91cbd577a27df"
+  }
+}

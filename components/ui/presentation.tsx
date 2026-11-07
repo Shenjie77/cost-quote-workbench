@@ -46,8 +46,17 @@ export function Text<T extends React.ElementType = 'span'>({
 }
 
 export type SurfaceVariant =
+  | 'worksheet-toolbar'
+  | 'worksheet-footer'
+  | 'worksheet-metrics'
+  | 'worksheet-group'
+  | 'workspace-status'
+  | 'version-strip'
+  | 'brand'
+  | 'brand-mark'
   | 'appbar'
   | 'project-strip'
+  | 'project-tabs'
   | 'page-heading'
   | 'sheet'
   | 'shell-header'
@@ -55,6 +64,8 @@ export type SurfaceVariant =
   | 'tab'
   | 'control-group'
   | 'sheet-controls'
+  | 'option-grid'
+  | 'option-row'
   | 'plain'
   | 'panel'
   | 'body'

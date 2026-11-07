@@ -13,6 +13,8 @@ import {
 } from './personnel-columns.ts';
 import { createPersonnelViewStore } from './personnel-view-preferences.ts';
 import type { PersonnelTableLayout } from './personnel-table-layout.ts';
+import { personnelEntryColumns } from './personnel-table-layout.ts';
+import type { CostInputRow } from './domain.ts';
 
 const browserStorage = () => {
   try {
@@ -23,7 +25,10 @@ const browserStorage = () => {
 };
 
 /** One version-specific view shared by the grid and export; persistence requires explicit Save. */
-export function usePersonnelTableView(configurationId?: string) {
+export function usePersonnelTableView(
+  configurationId?: string,
+  rows: CostInputRow[] = [],
+) {
   const [store] = useState(createPersonnelViewStore);
   const snapshot = useSyncExternalStore(
     store.subscribe,
@@ -45,6 +50,14 @@ export function usePersonnelTableView(configurationId?: string) {
       ? snapshot
       : store.getServerSnapshot();
   const { preferences, ready, saved, storageAvailable, isViewDirty } = current;
+  const presentation = preferences.presentation ?? 'entry';
+  const setPresentation = (value: 'entry' | 'detail') => {
+    if (ready)
+      store.update(configurationId, (view) => ({
+        ...view,
+        presentation: value,
+      }));
+  };
   const setGrouped = (value: SetStateAction<boolean>) => {
     if (ready)
       store.update(configurationId, (view) => ({
@@ -63,13 +76,22 @@ export function usePersonnelTableView(configurationId?: string) {
   };
   const columnSettings = {
     preferences: preferences.columns,
-    columns: visiblePersonnelColumns(preferences.columns),
+    columns:
+      presentation === 'entry'
+        ? personnelEntryColumns(
+            visiblePersonnelColumns(preferences.columns),
+            rows,
+            preferences.grouped,
+            preferences.yearIndex,
+          )
+        : visiblePersonnelColumns(preferences.columns),
     ready,
     storageAvailable,
     setVisible: (id: PersonnelColumnId, visible: boolean) => {
       if (ready)
         store.update(configurationId, (view) => ({
           ...view,
+          presentation: 'detail',
           columns: setPersonnelColumnVisible(view.columns, id, visible),
         }));
     },
@@ -94,6 +116,8 @@ export function usePersonnelTableView(configurationId?: string) {
     columns: columnSettings.columns,
   };
   return {
+    presentation,
+    setPresentation,
     layout,
     columnSettings,
     setGrouped,

@@ -9,6 +9,7 @@ export function QuoteGroupFields({
   disabled,
   categories = [],
   sections = [],
+  showSection = true,
 }: {
   value: QuoteLineGroup;
   onChange: (value: QuoteLineGroup) => void;
@@ -16,6 +17,7 @@ export function QuoteGroupFields({
   disabled?: boolean;
   categories?: string[];
   sections?: string[];
+  showSection?: boolean;
 }) {
   const id = useId();
   return (
@@ -40,35 +42,37 @@ export function QuoteGroupFields({
           ),
         )}
       </datalist>
-      <details>
-        <DisclosureSummary>Section / 报价章节（可选）</DisclosureSummary>
-        <Input
-          variant="grid"
-          className="min-w-0 flex-1"
-          aria-label={`${label} section`}
-          list={`${id}-sections`}
-          maxLength={120}
-          placeholder="Section title"
-          value={
-            value.section ??
-            (value.inclusion === 'mandatory' ? 'Mandatory' : 'Optional')
-          }
-          disabled={disabled}
-          onChange={(e) => onChange({ ...value, section: e.target.value })}
-        />
-        <datalist id={`${id}-sections`}>
-          {[
-            ...new Set([
-              value.section || 'Mandatory',
-              ...sections.filter(Boolean),
-            ]),
-          ].map((title) => (
-            <option key={title} value={title}>
-              {title}
-            </option>
-          ))}
-        </datalist>
-      </details>
+      {showSection && (
+        <details>
+          <DisclosureSummary>Section / 报价章节（可选）</DisclosureSummary>
+          <Input
+            variant="grid"
+            className="min-w-0 flex-1"
+            aria-label={`${label} section`}
+            list={`${id}-sections`}
+            maxLength={120}
+            placeholder="Section title"
+            value={
+              value.section ??
+              (value.inclusion === 'mandatory' ? 'Mandatory' : 'Optional')
+            }
+            disabled={disabled}
+            onChange={(e) => onChange({ ...value, section: e.target.value })}
+          />
+          <datalist id={`${id}-sections`}>
+            {[
+              ...new Set([
+                value.section || 'Mandatory',
+                ...sections.filter(Boolean),
+              ]),
+            ].map((title) => (
+              <option key={title} value={title}>
+                {title}
+              </option>
+            ))}
+          </datalist>
+        </details>
+      )}
     </div>
   );
 }

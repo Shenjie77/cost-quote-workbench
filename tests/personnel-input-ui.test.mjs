@@ -763,13 +763,17 @@ test('group headers contain no amount rows and totals remain aligned under focus
     firstRow.props.children.map((node) => node.props['data-personnel-column']),
     columns,
   );
-  const yearHeads = nodes.filter(
+  const header = nodes.find(
     (node) =>
-      node.props.colSpan && node.props.className?.includes('text-center'),
+      node.type?.displayName === 'TableHeader' ||
+      node.type?.name === 'TableHeader',
   );
+  assert.ok(header);
   assert.deepEqual(
-    yearHeads.map((node) => node.props.colSpan),
-    [1, 2, 1],
+    walk(header)
+      .filter((node) => node.props['data-personnel-column'])
+      .map((node) => node.props['data-personnel-column']),
+    columns,
   );
   const html = render(PersonnelLinesTable, props);
   assert.match(html, /Y1 sites for A1/);
@@ -1162,7 +1166,7 @@ test('each group provides a copy entry and locked versions cannot open it', () =
   assert.equal(copy(true).props.disabled, true);
 });
 
-test('worksheet navigation shares the grid controls and stays immediately before the cost table', () => {
+test('worksheet year, grouping and field controls remain together immediately before the cost table', () => {
   const html = render(StandaloneCostInputSheet, {
     rows: [row()],
     setRows: noop,
@@ -1177,19 +1181,30 @@ test('worksheet navigation shares the grid controls and stays immediately before
       trips: 0,
     },
     announce: noop,
-    renderNavigation: (controls) =>
-      React.createElement(
-        'nav',
-        { 'aria-label': 'Worksheet navigation' },
-        'Input Sheet / Subcon / Summary',
-        controls,
-      ),
   });
-  const nav = html.indexOf('aria-label="Worksheet navigation"');
   const years = html.indexOf('aria-label="Cost delivery year"');
   const table = html.indexOf('<table');
-  assert.ok(nav > 0 && nav < years && years < table);
-  assert.ok(html.indexOf('>Groups<', nav) < years);
+  const groups = html.indexOf('>Groups<');
+  assert.ok(years > 0 && years < table);
+  assert.ok(groups > years && groups < table);
   assert.equal((html.match(/>Groups</g) ?? []).length, 1);
-  assert.equal((html.match(/data-variant="control-group"/g) ?? []).length, 2);
+  assert.ok(html.includes('All fields'));
+});
+
+test('collapsed groups hide only detail rows; the same total and group controls remain', () => {
+  const lines = [
+    row({ id: 'A', groupName: 'Build' }),
+    row({ id: 'B', groupName: 'Review' }),
+  ];
+  const props = tableProps(lines[0], { rows: lines, grouped: true });
+  const expanded = render(PersonnelLinesTable, props);
+  const collapsed = render(PersonnelLinesTable, {
+    ...props,
+    collapsedGroups: new Set(['Build']),
+  });
+  assert.match(expanded, /data-personnel-row="A"/);
+  assert.doesNotMatch(collapsed, /data-personnel-row="A"/);
+  assert.match(collapsed, /data-personnel-row="B"/);
+  assert.match(collapsed, /data-personnel-group="Build"/);
+  assert.match(collapsed, /Visible Total/);
 });

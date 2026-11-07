@@ -100,6 +100,12 @@
   [data-slot='popover-content'].ui-popup {
     padding: var(--module-padding);
     max-width: var(--dialog-sm);
+    max-height: min(var(--available-height, 100dvh), calc(100dvh - var(--space-8)));
+    overflow-y: auto;
+  }
+  [data-slot='popover-content'].ui-popup[data-size='md'] {
+    width: min(var(--dialog-md), calc(100vw - var(--space-8)));
+    max-width: var(--dialog-md);
   }
   .ui-menu-item {
     position: relative;

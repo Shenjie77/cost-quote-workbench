@@ -2548,6 +2548,25 @@ function ProjectSessionApp({
   else if (activeView === 'quote')
     content = (
       <QuoteView
+        costVersions={synchronizedVersions}
+        versionSwitchDisabled={
+          !isReady ||
+          isVersionTransitioning ||
+          isProjectSwitching ||
+          archiveBusy ||
+          quoteExporting
+        }
+        onSelectCostVersion={(code) => {
+          if (
+            !isReady ||
+            isVersionTransitioning ||
+            isProjectSwitching ||
+            archiveBusyRef.current ||
+            quoteExportingRef.current
+          )
+            return;
+          selectCostVersion(code, costView);
+        }}
         maintenance={maintenanceBoq}
         projectContext={projectContext}
         costSnapshot={buildCostExportSnapshot({
@@ -2691,7 +2710,7 @@ function ProjectSessionApp({
       aria-busy={isProjectSwitching}
       as="div"
       tone="default"
-      className="min-h-dvh"
+      className="wb-app"
     >
       <a
         href="#workbench-content"
@@ -2739,31 +2758,39 @@ function ProjectSessionApp({
                 {label(title.title, title.titleZh)}
               </Text>
             </div>
+            {openProjectIds.length > 1 &&
+            (activeView === 'project' ||
+              activeView === 'cost' ||
+              activeView === 'workflow' ||
+              activeView === 'quote' ||
+              activeView === 'files' ||
+              activeView === 'cpq' ||
+              activeView === 'maintenance') ? (
+              <OpenProjectTabs
+                projects={portfolioProjects}
+                openProjectIds={openProjectIds}
+                activeProjectId={activeProjectId}
+                disabled={
+                  !isReady ||
+                  isProjectSwitching ||
+                  isVersionTransitioning ||
+                  workflowSaving ||
+                  workflowLoading ||
+                  quoteExporting ||
+                  archiveBusy
+                }
+                onSelect={async (project) => {
+                  if (activeView === 'workflow') {
+                    await openProjectWorkflow(project);
+                    return;
+                  }
+                  await selectProject(project);
+                }}
+                onClose={closeProjectTab}
+              />
+            ) : null}
             <div className="flex shrink-0 items-center gap-3">
               <LanguageSwitch />
-              {activeView !== 'master-data' &&
-                activeView !== 'workflow' &&
-                activeView !== 'calculation' && (
-                  <WorkspaceToolbar
-                    persistenceStatus={persistenceStatus}
-                    activeView={activeView}
-                    displayDate={displayDate}
-                    newVersionDisabled={!isReady || isVersionTransitioning}
-                    onSave={() =>
-                      !isReady
-                        ? retryLoad()
-                        : activeView === 'cost' &&
-                            costConfigurationSaveRef.current
-                          ? void costConfigurationSaveRef.current()
-                          : void saveNow()
-                    }
-                    onBackupAndReload={async () => {
-                      await downloadWorkspaceBackup();
-                      onEmpty();
-                    }}
-                    onNewVersion={createNewCostVersion}
-                  />
-                )}
 
               <Button
                 variant="ghost"
@@ -2781,7 +2808,7 @@ function ProjectSessionApp({
             aria-label="Current project"
           >
             <Text tone="muted">{label('Project', '项目')}</Text>
-            <div className="w-full min-w-0 sm:w-72">
+            <div className="wb-project-picker">
               <ProjectSearch
                 showSelected
                 projects={portfolioProjects}
@@ -2873,37 +2900,6 @@ function ProjectSessionApp({
                 </Button>
               ))}
             </Surface>
-          ) : null}
-          {openProjectIds.length > 1 &&
-          (activeView === 'project' ||
-            activeView === 'cost' ||
-            activeView === 'workflow' ||
-            activeView === 'quote' ||
-            activeView === 'files' ||
-            activeView === 'cpq' ||
-            activeView === 'maintenance') ? (
-            <OpenProjectTabs
-              projects={portfolioProjects}
-              openProjectIds={openProjectIds}
-              activeProjectId={activeProjectId}
-              disabled={
-                !isReady ||
-                isProjectSwitching ||
-                isVersionTransitioning ||
-                workflowSaving ||
-                workflowLoading ||
-                quoteExporting ||
-                archiveBusy
-              }
-              onSelect={async (project) => {
-                if (activeView === 'workflow') {
-                  await openProjectWorkflow(project);
-                  return;
-                }
-                await selectProject(project);
-              }}
-              onClose={closeProjectTab}
-            />
           ) : null}
         </WorkspaceHeader>
         <div className="wb-page-container">
@@ -3052,6 +3048,30 @@ function ProjectSessionApp({
             {content}
           </Surface>
         </div>
+        <Surface as="footer" variant="workspace-status">
+          {activeView !== 'master-data' &&
+            activeView !== 'workflow' &&
+            activeView !== 'calculation' && (
+              <WorkspaceToolbar
+                persistenceStatus={persistenceStatus}
+                activeView={activeView}
+                displayDate={displayDate}
+                newVersionDisabled={!isReady || isVersionTransitioning}
+                onSave={() =>
+                  !isReady
+                    ? retryLoad()
+                    : activeView === 'cost' && costConfigurationSaveRef.current
+                      ? void costConfigurationSaveRef.current()
+                      : void saveNow()
+                }
+                onBackupAndReload={async () => {
+                  await downloadWorkspaceBackup();
+                  onEmpty();
+                }}
+                onNewVersion={createNewCostVersion}
+              />
+            )}
+        </Surface>
       </div>
       <OperationNotice message={notice} onDismiss={() => setNotice('')} />
       {costConfirmation && (

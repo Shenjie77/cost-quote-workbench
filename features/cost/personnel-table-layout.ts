@@ -77,3 +77,33 @@ export function groupPersonnelRows(
   }
   return [...groups.values()];
 }
+
+/** Entry projection only: never alters quantities, hidden preferences, or the underlying rows. */
+export function personnelEntryColumns(
+  columns: PersonnelColumnId[],
+  rows: CostInputRow[],
+  grouped: boolean,
+  yearIndex: PersonnelTableLayout['yearIndex'],
+): PersonnelColumnId[] {
+  const hasSites =
+    !rows.length || rows.some((row) => row.inputMode !== 'mandays');
+  const hasMandays = rows.some((row) => row.inputMode === 'mandays');
+  const mixedCategories = groupPersonnelRows(rows).some(
+    (group) =>
+      new Set(group.rows.map((row) => row.category?.trim() || '')).size > 1,
+  );
+  return resolvePersonnelTableColumns(columns, yearIndex).filter((id) => {
+    if (id === 'groupName') return !grouped;
+    if (id === 'category') return !grouped || mixedCategories;
+    if (id === 'mdPerSite') return hasSites;
+    if (id === 'totalSites' || id === 'totalMd' || id === 'check') return false;
+    if (id === 'totalCost') return yearIndex === 'all';
+    const annual = getPersonnelAnnualColumn(id);
+    if (!annual) return true;
+    return annual.field === 'sites'
+      ? hasSites
+      : annual.field === 'mandays'
+        ? hasMandays
+        : yearIndex !== 'all';
+  });
+}

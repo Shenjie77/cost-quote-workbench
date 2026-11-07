@@ -111,14 +111,13 @@ const walk = (node) => {
 
 test('locked cost keeps Group, Scope, BU, RE, statement and Subcon tabs available', () => {
   const markup = renderToStaticMarkup(React.createElement(CostView, costProps));
-  const tabs =
-    markup.match(/<button[^>]*data-slot="tabs-trigger"[^>]*>/g) || [];
-  assert.equal(tabs.length, 6);
+  const tabs = markup.match(/<button[^>]*role="tab"[^>]*>/g) || [];
+  assert.equal(tabs.length, 7);
   for (const tab of tabs)
     assert.doesNotMatch(tab, / disabled(?:[ =])|aria-disabled="true"/);
   assert.doesNotMatch(markup, /<fieldset[^>]*disabled/);
   assert.match(markup, /Scope/);
-  assert.match(markup, /RE Type &amp; Level/);
+  assert.match(markup, /Resource &amp; level|资源与级别/);
   assert.match(markup, /Subcon/);
 });
 

@@ -9,6 +9,7 @@ import type { PersonnelTableLayout } from './personnel-table-layout.ts';
 
 export type PersonnelViewPreferences = {
   version: 1;
+  presentation?: 'entry' | 'detail';
   grouped: boolean;
   yearIndex: PersonnelTableLayout['yearIndex'];
   columns: PersonnelColumnPreferences;
@@ -40,7 +41,8 @@ export function defaultPersonnelView(
 ): PersonnelViewPreferences {
   return {
     version: 1,
-    grouped: false,
+    presentation: 'entry',
+    grouped: true,
     yearIndex: 'all',
     columns: normalizePersonnelColumns(columns),
   };
@@ -67,6 +69,7 @@ export function parsePersonnelView(
   const columns = normalizePersonnelColumns(view.columns);
   return {
     version: 1,
+    presentation: view.presentation === 'detail' ? 'detail' : 'entry',
     grouped: view.grouped,
     yearIndex: view.yearIndex!,
     columns: {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   movePersonnelRow,
   movePersonnelGroup,
+  deletePersonnelGroup,
   renamePersonnelGroup,
   copyPersonnelGroup,
   nextPersonnelGroupCopyName,
@@ -24,6 +25,34 @@ const makeRow = (id, groupName, extra = {}) => ({
   ...extra,
 });
 const source = { fileName: 'td.xlsx', row: 7 };
+
+test('whole-group delete retains legacy subcontract records and rejects stale membership or locked versions', () => {
+  const rows = [
+    makeRow('a', 'Design'),
+    makeRow('b', ' Design '),
+    makeRow('sub', 'Design', { reTypeId: 'sub' }),
+    makeRow('c', 'Build'),
+  ];
+  const request = { groupName: 'Design', rowIds: ['a', 'b'] };
+  const next = deletePersonnelGroup(rows, resources, request);
+  assert.deepEqual(next, rows.slice(2));
+  assert.equal(next[0], rows[2]);
+  assert.equal(rows.length, 4);
+  for (const rowIds of [[], ['a'], ['a', 'a'], ['a', 'sub']])
+    assert.equal(
+      deletePersonnelGroup(rows, resources, { ...request, rowIds }),
+      null,
+    );
+  assert.equal(deletePersonnelGroup(rows, resources, request, true), null);
+  assert.equal(
+    deletePersonnelGroup(
+      [...rows, makeRow('new', 'Design')],
+      resources,
+      request,
+    ),
+    null,
+  );
+});
 
 test('group Category applies atomically to its current members without changing amounts or other groups', () => {
   const rows = [

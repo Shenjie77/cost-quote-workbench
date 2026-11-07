@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  personnelEntryColumns,
   getPersonnelAnnualColumn,
   getPersonnelAnnualColumnLabel,
   getPersonnelHeaderSegments,
@@ -126,4 +127,67 @@ test('shared grouping uses independent trimmed case-sensitive Group names, first
   assert.equal(groups[0].rows[0], rows[0]);
   assert.equal(groups[0].rows[1], rows[2]);
   assert.deepEqual(rows, before);
+});
+
+test('entry worksheet projects input mode without hiding mixed categories or mutating cost rows', () => {
+  const columns = [
+    'groupName',
+    'category',
+    'scope',
+    'mdPerSite',
+    'Y1:sites',
+    'Y1:mandays',
+    'Y1:cost',
+    'Y2:sites',
+    'Y2:mandays',
+    'Y2:cost',
+    'totalCost',
+    'check',
+    'action',
+  ];
+  const site = Object.freeze({
+    id: 's',
+    groupName: 'Build',
+    category: 'Mandatory',
+    inputMode: 'sites',
+  });
+  const md = Object.freeze({
+    id: 'm',
+    groupName: 'Build',
+    category: 'Optional',
+    inputMode: 'mandays',
+  });
+  assert.deepEqual(personnelEntryColumns(columns, [site], true, 'all'), [
+    'scope',
+    'mdPerSite',
+    'Y1:sites',
+    'Y2:sites',
+    'totalCost',
+    'action',
+  ]);
+  assert.deepEqual(personnelEntryColumns(columns, [md], true, 'all'), [
+    'scope',
+    'Y1:mandays',
+    'Y2:mandays',
+    'totalCost',
+    'action',
+  ]);
+  assert.deepEqual(personnelEntryColumns(columns, [site, md], true, 0), [
+    'category',
+    'scope',
+    'mdPerSite',
+    'Y1:sites',
+    'Y1:mandays',
+    'Y1:cost',
+    'action',
+  ]);
+  assert.ok(
+    personnelEntryColumns(columns, [site], false, 'all').includes('groupName'),
+  );
+  assert.equal(site.category, 'Mandatory');
+  assert.equal(md.inputMode, 'mandays');
+  assert.deepEqual(
+    personnelEntryColumns(['scope', 'action'], [site], true, 0),
+    ['scope', 'action'],
+  );
 });

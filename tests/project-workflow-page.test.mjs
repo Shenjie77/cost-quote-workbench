@@ -46,6 +46,7 @@ const hooks = registerHooks({
 const { SelectField } = await import('../components/ui/select-field.tsx');
 const {
   ProjectWorkflowPage,
+  WorkflowCompletionCheckbox,
   WorkflowTaskFields,
   WorkflowTaskSelect,
   workflowTaskDraft,
@@ -486,4 +487,96 @@ test('mandatory predecessors disable Start and Complete while cost confirmation 
   findButton(controls, 'Start Step').props.onClick();
   assert.equal(sent.action, 'start');
   assert.equal(w.costVersions[1].state, 'Draft');
+});
+
+test('workflow completion tick submits canonical completion with current draft and explicit confirmation', async () => {
+  const node = step('DELIVERY', {
+    state: 'in_progress',
+    requiredFields: ['Evidence'],
+  });
+  const draft = {
+    ...workflowTaskDraft(node),
+    owner: 'Updated owner',
+    note: 'Ready',
+    followUpDate: '2026-11-08',
+    fields: { Evidence: 'Reviewed', stale: 'ignored' },
+  };
+  const actions = [];
+  const control = WorkflowCompletionCheckbox({
+    step: node,
+    draft,
+    disabled: false,
+    canAdvance: true,
+    onComplete: async (action) => actions.push(action),
+    onNeedsDetails: () => assert.fail('valid fields'),
+  });
+  assert.equal(control.props.checked, false);
+  control.props.onChange({ target: { checked: true } });
+  assert.deepEqual(actions, [
+    {
+      action: 'complete',
+      nodeCode: 'DELIVERY',
+      owner: 'Updated owner',
+      note: 'Ready',
+      followUpDate: '2026-11-08',
+      fields: { Evidence: 'Reviewed' },
+      confirmed: true,
+    },
+  ]);
+  assert.equal(
+    node.state,
+    'in_progress',
+    'a successful request alone must not optimistically change the saved step',
+  );
+  const completed = WorkflowCompletionCheckbox({
+    step: { ...node, state: 'completed' },
+    draft,
+    disabled: false,
+    canAdvance: true,
+    onComplete: async () => assert.fail('completed'),
+    onNeedsDetails: noop,
+  });
+  assert.equal(completed.props.checked, true);
+  assert.equal(completed.props.disabled, true);
+  completed.props.onChange({ target: { checked: false } });
+});
+
+test('workflow completion tick reveals missing fields and blocks unavailable steps without submitting', () => {
+  const node = step('LEGAL', {
+    state: 'in_progress',
+    requiredFields: ['Evidence'],
+  });
+  let message = '';
+  const props = {
+    step: node,
+    draft: { ...workflowTaskDraft(node), owner: '' },
+    disabled: false,
+    canAdvance: true,
+    onComplete: async () => assert.fail('must not submit'),
+    onNeedsDetails: (value) => {
+      message = value;
+    },
+  };
+  WorkflowCompletionCheckbox(props).props.onChange({
+    target: { checked: true },
+  });
+  assert.match(message, /Owner/);
+  assert.match(message, /Evidence/);
+  for (const patch of [
+    { disabled: true },
+    { canAdvance: false },
+    ...['not_started', 'paused', 'skipped', 'completed'].map((state) => ({
+      step: { ...node, state },
+    })),
+  ]) {
+    message = '';
+    const control = WorkflowCompletionCheckbox({ ...props, ...patch });
+    assert.equal(control.props.disabled, true);
+    control.props.onChange({ target: { checked: true } });
+    assert.equal(message, '');
+  }
+  assert.match(
+    renderPage(workspace()),
+    /aria-label="Complete workflow step LEGAL"/,
+  );
 });

@@ -27,7 +27,8 @@
     "predev": "npm run build:design-review",
     "pretest": "npm run build:design-review",
     "upgrade:prepare": "node --disable-warning=ExperimentalWarning scripts/upgrade-local.mjs prepare",
-    "upgrade:verify": "node --disable-warning=ExperimentalWarning scripts/upgrade-local.mjs verify"
+    "upgrade:verify": "node --disable-warning=ExperimentalWarning scripts/upgrade-local.mjs verify",
+    "postbuild": "node scripts/finalize-built-interface.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
