@@ -503,3 +503,33 @@
     width: var(--column-amount);
   }
 }
+
+@layer components {
+  .ui-number-field {
+    width: 100%;
+    display: inline-grid;
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+  .ui-number-field > .ui-input {
+    grid-area: 1 / 1;
+    width: 100%;
+    min-width: 0;
+    text-align: inherit;
+  }
+  .ui-input[data-zero-display='true'] {
+    color: var(--zero-field-text);
+  }
+  .ui-number-zero {
+    grid-area: 1 / 1;
+    align-self: center;
+    pointer-events: none;
+    padding-inline: var(--space-2);
+    color: var(--foreground);
+  }
+  .ui-number-field:has(> .ui-input:disabled) > .ui-number-zero {
+    opacity: var(--disabled-opacity);
+  }
+}

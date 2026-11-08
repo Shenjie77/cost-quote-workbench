@@ -139,6 +139,7 @@ function TableCell({
       data-variant={variant}
       className={cn('ui-table-cell', layoutClassName(className))}
       {...props}
+      children={props.children === 0 ? '-' : props.children}
     />
   );
 }

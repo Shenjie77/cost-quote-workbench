@@ -2,6 +2,7 @@
 :root {
   --formula-workspace-min-height: 480px;
   color-scheme: light;
+  --zero-field-text: transparent;
   --font-workbench-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', Arial, sans-serif;

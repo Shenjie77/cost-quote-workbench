@@ -238,7 +238,7 @@ function linkPersonnel(
     'Mandays',
     'Sites',
     'Loaded rate',
-    'Personnel / package cost',
+    'HR Cost / package cost',
     'HQ months',
     'Allowance cents',
     'Allowance floor',

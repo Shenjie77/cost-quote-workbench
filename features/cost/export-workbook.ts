@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { readableFileStem, exportTimestamp } from '../../lib/file-names.ts';
 import { subcontractCostDetails } from './subcontract-domain.ts';
 import { addSubcontractWorkbookSheets } from './export-subcontract-workbook.ts';
@@ -1616,7 +1617,7 @@ const STATEMENT_COLUMNS: readonly ColumnDefinition[] = [
   { key: 'inputMode', header: 'Input Mode', width: 14 },
   {
     key: 'amount',
-    header: 'Cost (SGD)',
+    header: 'Total Cost (SGD)',
     width: 19,
     numFmt: CURRENCY_FORMAT,
   },
@@ -2630,6 +2631,7 @@ export const buildCostWorkbook = async (input: CostExportSnapshot) => {
     });
     sheet.views = [{ state: 'frozen', ySplit: 1 }];
   }
+  applyWorkbookDisplay(workbook);
   return workbook;
 };
 
@@ -2646,6 +2648,7 @@ export const buildCostWorkbookBytes = async (snapshot: CostExportSnapshot) => {
     throw error;
   }
   const workbook = await buildCostWorkbook(snapshot);
+  applyWorkbookDisplay(workbook);
   const buffer = await workbook.xlsx.writeBuffer();
   return buffer instanceof ArrayBuffer
     ? new Uint8Array(buffer)

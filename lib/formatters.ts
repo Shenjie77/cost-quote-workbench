@@ -13,5 +13,6 @@ import { formatMoney } from './money';
 /** Formats a finite value as an English-first SGD amount. */
 export function formatSgd(value: number): string {
   const safeValue = Number.isFinite(value) ? value : 0;
-  return `S$ ${formatMoney(roundMoney(safeValue))}`;
+  const rounded = roundMoney(safeValue);
+  return rounded === 0 ? '-' : `S$ ${formatMoney(rounded)}`;
 }

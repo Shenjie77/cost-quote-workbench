@@ -1,6 +1,11 @@
 /** Narrow HTTP routes for archive settings and project-owned binary files. */
 import { MAX_PROJECT_FILE_BYTES, ProjectFileError } from './project-files.mjs';
 import { openArchiveFolder } from './open-archive-folder.mjs';
+import {
+  browseProjectFolder,
+  resolveProjectFolderEntry,
+  openProjectDocument,
+} from './project-folder-browser.mjs';
 
 const API_VERSION = 'cost-workbench/local-v1';
 const queryValues = (url, allowed) => {
@@ -60,7 +65,52 @@ export async function routeProjectFiles({
   readJson,
   origin,
   openFolder = openArchiveFolder,
+  openDocument = openProjectDocument,
 }) {
+  const browserMatch = url.pathname.match(
+    /^\/api\/local\/projects\/([^/]+)\/files\/(browse|open-entry)$/,
+  );
+  if (browserMatch) {
+    const browsing = browserMatch[2] === 'browse';
+    if (request.method !== (browsing ? 'GET' : 'POST'))
+      throw new ProjectFileError(
+        'Method not allowed.',
+        405,
+        'METHOD_NOT_ALLOWED',
+      );
+    const { path: relativePath = '' } = queryValues(url, ['path']);
+    const projectId = decodeURIComponent(browserMatch[1]);
+    let data;
+    if (browsing)
+      data = browseProjectFolder(repository.files, projectId, relativePath);
+    else {
+      await readAction(request, readJson, 'ProjectFolderEntryOpenRequest');
+      const entry = resolveProjectFolderEntry(
+        repository.files,
+        projectId,
+        relativePath,
+      );
+      try {
+        await (entry.stat.isDirectory() ? openFolder : openDocument)(
+          entry.absolutePath,
+        );
+      } catch (error) {
+        throw new ProjectFileError(
+          error.message || 'Unable to open this entry.',
+          error.status || 500,
+          error.code || 'ARCHIVE_OPEN_FAILED',
+        );
+      }
+      data = { opened: true };
+    }
+    respond(200, {
+      apiVersion: API_VERSION,
+      kind: browsing ? 'ProjectFolderContents' : 'ProjectFolderEntryOpened',
+      ok: true,
+      data,
+    });
+    return true;
+  }
   const folderMatch = url.pathname.match(
     /^\/api\/local\/projects\/([^/]+)\/files\/(?:([^/]+)\/)?open-folder$/,
   );

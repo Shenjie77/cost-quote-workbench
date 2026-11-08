@@ -181,7 +181,7 @@ test('simple dimensional sheets match page sorting, percentages, mandays and Tot
       assert.match(row.getCell(3).numFmt, /MD/);
       assert.equal(cached(row.getCell(4)), item.cost);
       assert.equal(cached(row.getCell(5)), item.shareRatio);
-      assert.equal(row.getCell(5).numFmt, '0.0%');
+      assert.equal(row.getCell(5).numFmt, '0.0%;-0.0%;"-"');
     });
     assert.equal(
       cached(sheet.getCell(sheet.rowCount, 4)),
@@ -215,7 +215,7 @@ test('simple Cost Statement keeps bilingual item and account together with page 
   assert.equal(sheet.getCell(4, 3).value, 'Uncategorized Cost (SGD) / 成本');
   assert.deepEqual(values(sheet.getRow(4), 2), [
     'Report Item (SGD) / 报表项',
-    'Cost (SGD) / 成本',
+    'Total Cost (SGD) / 总成本',
   ]);
   expected.forEach((item, index) => {
     const row = sheet.getRow(5 + index);

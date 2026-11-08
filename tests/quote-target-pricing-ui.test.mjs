@@ -245,7 +245,9 @@ function quotationHarness(
   const view = harness(Component, props);
   if (expanded)
     view
-      .button('Allocations · locks · remarks / 分摊、锁定与备注')
+      .button(
+        'Section · allocations · locks · remarks / 章节、分摊、锁定与备注',
+      )
       .props.onClick();
   return {
     ...view,
@@ -1304,7 +1306,7 @@ test('compact quotation keeps quantity and pricing visible and expands advanced 
     false,
   );
   view
-    .button('Allocations · locks · remarks / 分摊、锁定与备注')
+    .button('Section · allocations · locks · remarks / 章节、分摊、锁定与备注')
     .props.onClick();
   assert.ok(textOf(view.render()).includes('Weight %'));
   assert.ok(textOf(view.render()).includes('Remark (internal)'));

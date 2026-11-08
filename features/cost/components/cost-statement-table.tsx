@@ -168,7 +168,7 @@ export function CostStatementTable({
                 </Text>
               </TableHead>
               <TableHead variant="numeric" column="amount">
-                Cost (SGD)
+                Total Cost (SGD)
               </TableHead>
               {categories.map((category) => (
                 <TableHead variant="numeric" key={category.key} column="amount">

@@ -1,3 +1,4 @@
+import { formatNumber, formatPercent } from '@/lib/number-display';
 import { Badge } from '@/components/ui/badge';
 import { Text } from '@/components/ui/presentation';
 /** Project portfolio with one workflow record and direct cost/quote navigation. */
@@ -96,7 +97,7 @@ export function ProjectTable({
                 <Button
                   variant="ghost"
                   aria-label={`Open project ${project.name}`}
-                  className="block w-full max-w-[220px] text-left"
+                  className="block w-full min-w-0 text-left"
                   onClick={() => onProject(project)}
                   title="Open project cost workspace / 打开项目成本工作区"
                 >
@@ -239,9 +240,7 @@ export function ProjectTable({
                 variant="numeric"
                 className="financial-numeral text-right"
               >
-                {Number(project.totalMandays || 0).toLocaleString('en-SG', {
-                  maximumFractionDigits: 4,
-                })}
+                {formatNumber(Number(project.totalMandays || 0))}
               </TableCell>
               <TableCell variant="numeric" className="text-right">
                 <Button
@@ -258,7 +257,7 @@ export function ProjectTable({
                 variant="numeric"
                 className="financial-numeral text-right"
               >
-                {Number(project.grossMarginPercent || 0).toFixed(2)}%
+                {formatPercent(Number(project.grossMarginPercent || 0))}
               </TableCell>
               {hasActions && (
                 <TableCell>

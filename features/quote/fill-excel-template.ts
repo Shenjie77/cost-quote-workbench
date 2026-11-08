@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { structuredBodyRows } from './structured-body.ts';
 import { regionMatches } from './quotation-groups.ts';
 /** Fills an immutable customer XLSX copy using one repeatable quotation row. */
@@ -1027,6 +1028,7 @@ async function fillStructuredBody(
       regionFormula(cell.address, sheet.name, sheet.name, edit),
     ).master.value = renderTemplateText(cell.content, values);
   workbook.calcProperties.fullCalcOnLoad = true;
+  applyWorkbookDisplay(workbook);
   return workbook.xlsx.writeBuffer();
 }
 
@@ -1218,6 +1220,7 @@ async function fillModuleRegions(
     cell.value = renderTemplateText(text.content, values);
   }
   workbook.calcProperties.fullCalcOnLoad = true;
+  applyWorkbookDisplay(workbook);
   return workbook.xlsx.writeBuffer();
 }
 
@@ -1375,5 +1378,6 @@ export async function fillQuoteExcelTemplate(
     sheet.getCell(address).value = renderTemplateText(cell.content, values);
   }
   workbook.calcProperties.fullCalcOnLoad = true;
+  applyWorkbookDisplay(workbook);
   return workbook.xlsx.writeBuffer();
 }

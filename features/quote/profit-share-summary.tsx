@@ -1,3 +1,4 @@
+import { formatPercent } from '@/lib/number-display';
 import {
   Surface,
   Text,
@@ -44,7 +45,7 @@ export function ProfitShareSummary({
           <p>
             Profit Share Rate{' '}
             <Text as="span" tone="primary" className="financial-numeral ml-2">
-              {result.weightedProfitShareRate.toFixed(2)}%
+              {formatPercent(result.weightedProfitShareRate)}
             </Text>
           </p>
           <Text as="p" tone="muted" textRole="body-small" className="mt-1">
@@ -118,13 +119,13 @@ export function ProfitShareSummary({
                     variant="numeric"
                     className="financial-numeral text-right"
                   >
-                    {(row.costWeight * 100).toFixed(2)}%
+                    {formatPercent(row.costWeight * 100)}
                   </TableCell>
                   <TableCell
                     variant="numeric"
                     className="financial-numeral text-right"
                   >
-                    {row.ratePercent.toFixed(2)}%
+                    {formatPercent(row.ratePercent)}
                     {!row.configured && (
                       <small className="block">Not configured</small>
                     )}

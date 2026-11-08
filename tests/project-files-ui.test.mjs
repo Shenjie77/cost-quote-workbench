@@ -73,6 +73,8 @@ const {
 } = await import('../features/projects/project-files-panel.tsx');
 const { ProjectWorkflowPage } =
   await import('../features/projects/project-workflow-page.tsx');
+const { ProjectFilesPage } =
+  await import('../features/projects/project-files-page.tsx');
 hooks.deregister();
 
 const render = (component, props) =>
@@ -857,4 +859,55 @@ test('standalone archive filters bind both queries and uploads to category/versi
   assert.deepEqual(busy, [true, false]);
   assert.equal(reads.length, 2);
   assert.equal(reads[1].searchParams.get('category'), 'cost');
+});
+
+test('project files starts with accessible folder browsing and retains archive/upload as a second task', () => {
+  const html = render(ProjectFilesPage, {
+    projectId: 'PROJECT A',
+    versions: ['V1'],
+    steps: [],
+    onBusyChange: () => {},
+  });
+  assert.match(html, /aria-label="Project folder browser"/);
+  assert.match(html, /aria-label="项目文件夹内容"/);
+  assert.match(html, /aria-label="搜索当前文件夹"/);
+  assert.match(html, /归档记录与上传/);
+  assert.match(html, /Choose project files/);
+  assert.match(html, /在系统中打开/);
+});
+
+test('folder client preserves relative names, abort signals and error feedback', async (t) => {
+  const calls = [];
+  const signal = new AbortController().signal;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options });
+    return response(
+      options.method === 'POST'
+        ? { opened: true }
+        : {
+            projectId: 'PROJECT A',
+            projectPath: '/archive/A',
+            relativePath: 'notes & costs',
+            entries: [],
+            truncated: false,
+          },
+    );
+  });
+  await client.browseProjectFolder('PROJECT A', 'notes & costs', signal);
+  await client.openProjectFolderEntry(
+    'PROJECT A',
+    'notes & costs/报价 #1.xlsx',
+  );
+  assert.equal(new URL(calls[0].url).searchParams.get('path'), 'notes & costs');
+  assert.equal(calls[0].options.signal, signal);
+  assert.equal(calls[0].options.cache, 'no-store');
+  assert.equal(calls[1].options.method, 'POST');
+  assert.equal(
+    new URL(calls[1].url).searchParams.get('path'),
+    'notes & costs/报价 #1.xlsx',
+  );
+  assert.deepEqual(JSON.parse(calls[1].options.body), {
+    apiVersion: 'cost-workbench/local-v1',
+    kind: 'ProjectFolderEntryOpenRequest',
+  });
 });

@@ -181,7 +181,7 @@ test('combined export includes the complete Simple Cost workbook and linked quot
     /Cost Calculations/,
   );
   assert.ok(workbook.getWorksheet('Cost Statement').getCell('B22').formula);
-  assert.equal(sheet.getCell('E5').numFmt, '0.00%');
+  assert.equal(sheet.getCell('E5').numFmt, '0.00%;-0.00%;"-"');
 });
 
 test('combined export freezes inputs before async work and rejects invalid pricing or costs', async () => {

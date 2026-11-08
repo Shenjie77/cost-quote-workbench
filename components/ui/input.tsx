@@ -1,5 +1,6 @@
 'use client';
 import { useFieldVariant } from './field-surface';
+import { isNumericZero } from '@/lib/number-display';
 import { formatMoney } from '@/lib/money';
 import * as React from 'react';
 import { Input as InputPrimitive } from '@base-ui/react/input';
@@ -20,20 +21,32 @@ function Input({
 }) {
   const fieldVariant = useFieldVariant(variant);
   const [focused, setFocused] = React.useState(false);
+  const numeric =
+    money ||
+    type === 'number' ||
+    props.inputMode === 'decimal' ||
+    props.inputMode === 'numeric';
+  const zero =
+    numeric &&
+    !focused &&
+    isNumericZero(props.value) &&
+    props['aria-invalid'] !== true &&
+    props['aria-invalid'] !== 'true';
   const displayed =
-    money && !focused && props.value !== '' && props.value != null
+    money && !zero && !focused && props.value !== '' && props.value != null
       ? formatMoney(Number(String(props.value).replace(/,/g, '')))
       : props.value;
-  return (
+  const field = (
     <InputPrimitive
       type={money ? 'text' : type}
       data-slot="input"
+      data-zero-display={zero || undefined}
       data-field-variant={fieldVariant}
       className={cn(
         'ui-input',
         fieldVariant === 'grid' && 'ui-input-grid',
         fieldVariant === 'search' && 'ui-input-search',
-        fieldLayoutClassName(className),
+        !numeric && fieldLayoutClassName(className),
       )}
       {...props}
       value={displayed}
@@ -51,6 +64,17 @@ function Input({
         props.onChange?.(event);
       }}
     />
+  );
+  if (!numeric) return field;
+  return (
+    <span className={cn('ui-number-field', fieldLayoutClassName(className))}>
+      {field}
+      {zero && (
+        <span aria-hidden="true" className="ui-number-zero">
+          -
+        </span>
+      )}
+    </span>
   );
 }
 

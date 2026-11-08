@@ -305,7 +305,7 @@ test('Excel uses calculated annual cells and one internal cost row without synth
   const statementCost = (key) =>
     statement.getCell(
       rowNumber(statement, column(statement, 'Code'), key),
-      column(statement, 'Cost (SGD)'),
+      column(statement, 'Total Cost (SGD)'),
     );
   assert.equal(value(statementCost('2.3.1.1')), 610.35);
   for (let r = 5; r <= statement.rowCount; r++) {

@@ -1,3 +1,5 @@
+import { formatMoney } from '@/lib/money';
+import { formatPercent } from '@/lib/number-display';
 import { Surface } from '@/components/ui/presentation';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -125,11 +127,10 @@ export function ServiceHistoryEditor({
                     {column.computed ? (
                       value === undefined ? (
                         '—'
+                      ) : column.key === 'grossMargin' ? (
+                        formatPercent(Number(value))
                       ) : (
-                        Number(value).toLocaleString('en-SG', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        }) + (column.key === 'grossMargin' ? '%' : '')
+                        formatMoney(Number(value))
                       )
                     ) : (
                       <Input

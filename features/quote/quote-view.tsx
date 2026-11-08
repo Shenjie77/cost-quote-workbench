@@ -1,3 +1,4 @@
+import { formatPercent } from '@/lib/number-display';
 import { SelectField } from '@/components/ui/select-field';
 import { TaskTabs } from '@/components/workbench/task-tabs';
 import {
@@ -708,7 +709,7 @@ export function QuoteView({
                       Actual Sales GP{' '}
                       <strong>
                         {result.valid
-                          ? `${result.grossMarginPercent.toFixed(2)}%`
+                          ? formatPercent(result.grossMarginPercent)
                           : '—'}
                       </strong>
                     </span>
@@ -1272,7 +1273,7 @@ export function QuoteView({
                                 variant="numeric"
                                 className="financial-numeral text-right"
                               >
-                                {record.grossMarginPercent.toFixed(2)}%
+                                {formatPercent(record.grossMarginPercent)}
                               </TableCell>
                               <TableCell>
                                 <Input

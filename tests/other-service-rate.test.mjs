@@ -347,7 +347,7 @@ test('all shared dimensions and serialized nine-sheet formula caches include the
   assert.equal(workbook.worksheets.length, 9);
   const sheet = workbook.getWorksheet('06_Cost_Statement');
   const code = header(sheet, 'Code'),
-    cost = header(sheet, 'Cost (SGD)');
+    cost = header(sheet, 'Total Cost (SGD)');
   for (const [key, expected] of [
     ['2.3.1', 2500],
     ['2.3.4.2', 30.1],

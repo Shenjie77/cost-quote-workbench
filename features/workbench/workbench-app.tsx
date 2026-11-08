@@ -14,8 +14,6 @@ import { Surface, Text } from '@/components/ui/presentation';
  * resets drafts; feature modules remain presentation/application boundaries.
  */
 
-import { ArchiveFolderButton } from '@/features/projects/project-files-panel';
-
 import { migrateQuoteSections } from '@/features/quote/quote-section-settings';
 import {
   captureQuoteReferences,
@@ -34,7 +32,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Bell, Menu, Plus, X } from 'lucide-react';
+import { Bell, FolderOpen, Menu, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -472,6 +470,10 @@ function ProjectSessionApp({
     [activeProject],
   );
   const [activeView, setActiveView] = useState<ViewKey>(initialNavigation.view);
+  const [fileBrowserLocation, setFileBrowserLocation] = useState({
+    path: '',
+    visit: 0,
+  });
   // New pages start at their primary controls; workflow pages locate the requested task instead.
   useEffect(() => {
     if (activeView !== 'workflow') window.scrollTo({ top: 0, left: 0 });
@@ -1712,7 +1714,7 @@ function ProjectSessionApp({
   }).format(new Date());
 
   /** Route legacy views through Project List and keep dedicated workflow URLs synchronized. */
-  const navigate = (view: ViewKey) => {
+  const navigate = (view: ViewKey, folderPath = '') => {
     if (archiveBusyRef.current) {
       setNotice('Wait for file upload to finish / 请等待文件上传完成');
       return;
@@ -1722,6 +1724,11 @@ function ProjectSessionApp({
       return;
     }
     const next = view === 'ssr' || view === 'reviews' ? 'project' : view;
+    if (next === 'files')
+      setFileBrowserLocation((current) => ({
+        path: folderPath,
+        visit: current.visit + 1,
+      }));
     // A newer page choice wins over workflow saves/loads that are still awaiting the API.
     workflowNavigationIntents.current.cancel();
     pendingWorkflowLocation.current = false;
@@ -2368,8 +2375,9 @@ function ProjectSessionApp({
   else if (activeView === 'files')
     content = (
       <ProjectFilesPage
-        key={activeProjectId}
+        key={`${activeProjectId}:${fileBrowserLocation.visit}`}
         projectId={activeProjectId}
+        initialFolder={fileBrowserLocation.path}
         versions={synchronizedVersions.map((v) => v.code)}
         steps={processSteps}
         onBusyChange={onArchiveBusyChange}
@@ -2836,23 +2844,33 @@ function ProjectSessionApp({
             </Text>
             <div className="flex-1" />
             <div className="flex items-center gap-1">
-              <ArchiveFolderButton
-                projectId={activeProjectId}
-                label={label('Project', '项目')}
-                description="Open project folder"
-              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate('files')}
+                aria-label={label('Browse project folder', '浏览项目文件夹')}
+              >
+                <FolderOpen />
+                {label('Project', '项目')}
+              </Button>
               {(['cost', 'quotation', 'workflow'] as const).map(
                 (category, i) => (
-                  <ArchiveFolderButton
+                  <Button
                     key={category}
-                    projectId={activeProjectId}
-                    category={category}
-                    label={label(
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => navigate('files', category)}
+                    aria-label={label(
+                      `Browse ${category} folder`,
+                      `浏览${['成本', '报价', '流程'][i]}文件夹`,
+                    )}
+                  >
+                    <FolderOpen />
+                    {label(
                       ['Cost', 'Quote', 'Workflow'][i],
                       ['成本', '报价', '流程'][i],
                     )}
-                    description={`Open ${category} folder`}
-                  />
+                  </Button>
                 ),
               )}
             </div>

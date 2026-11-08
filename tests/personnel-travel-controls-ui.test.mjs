@@ -94,7 +94,7 @@ test('HQ travel opt-in saves only the flag and preserves entered expense assumpt
   assert.equal(toggle.props.checked, false);
   const html = render(HQTravelPanel, { ...props, setSettings: noop });
   assert.match(html, /no travel cost is included/);
-  assert.match(html, /0.00/);
+  assert.match(html, />-<\/p>/);
   assert.doesNotMatch(html, /aria-label="Monthly HQ allowance"/);
   toggle.props.onCheckedChange(true);
   assert.deepEqual(settings, { ...props.settings, enabled: true });

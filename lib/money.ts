@@ -7,5 +7,7 @@ const amountFormat = new Intl.NumberFormat('en-SG', {
 export function formatMoney(value: number | null | undefined): string {
   return value == null || !Number.isFinite(value)
     ? '—'
-    : amountFormat.format(value);
+    : value === 0
+      ? '-'
+      : amountFormat.format(value);
 }

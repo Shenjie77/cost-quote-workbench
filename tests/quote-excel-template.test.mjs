@@ -250,7 +250,7 @@ test('multiple detail rows copy horizontal merges and formulas while shifting fo
     'B6:C6',
     'B7:C7',
   ]);
-  assert.equal(sheet.getCell('F7').numFmt, '#,##0.00');
+  assert.equal(sheet.getCell('F7').numFmt, '#,##0.00;-#,##0.00;"-"');
   assert.equal(sheet.getCell('F7').border.bottom.style, 'thin');
   assert.equal(sheet.pageSetup.printArea, 'A1:H11');
   assert.equal(sheet.pageSetup.printTitlesRow, '1:4');

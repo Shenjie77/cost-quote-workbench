@@ -96,6 +96,17 @@ export async function openArchiveFolder(
       'ARCHIVE_OPEN_UNAVAILABLE',
     );
   }
+  return launchArchiveCommand(
+    { command, args },
+    { platform, spawnProcess, timeoutMs },
+  );
+}
+
+/** Dispatch an already validated local target without shell interpretation. */
+export function launchArchiveCommand(
+  { command, args },
+  { platform = process.platform, spawnProcess = spawn, timeoutMs = 5000 } = {},
+) {
   return new Promise((resolve, reject) => {
     let child;
     try {

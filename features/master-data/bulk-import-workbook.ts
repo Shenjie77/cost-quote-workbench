@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { entryHeader, entryHeaderHeight } from '../bulk-entry/column-guide.ts';
 import { historyFieldValue } from './history-fields.ts';
 /** Fixed-format Master Data workbooks: source rows stay separate from their field guide. */
@@ -498,6 +499,7 @@ export async function createBulkImportWorkbook(
   });
   styleTable(guide);
   addMetadata(workbook, tab);
+  applyWorkbookDisplay(workbook);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
 

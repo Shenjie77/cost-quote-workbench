@@ -76,6 +76,52 @@ async function parse<T>(response: Response): Promise<T> {
 const projectEndpoint = (projectId: string) =>
   `${API_BASE}/projects/${encodeURIComponent(projectId)}/files`;
 
+export type ProjectFolderEntry = {
+  name: string;
+  relativePath: string;
+  kind: 'directory' | 'file';
+  sizeBytes: number | null;
+  modifiedAt: string;
+  openable: boolean;
+};
+export type ProjectFolderContents = {
+  projectId: string;
+  projectPath: string;
+  relativePath: string;
+  truncated: boolean;
+  entries: ProjectFolderEntry[];
+};
+export async function browseProjectFolder(
+  projectId: string,
+  path = '',
+  signal?: AbortSignal,
+): Promise<ProjectFolderContents> {
+  return parse(
+    await fetch(
+      `${projectEndpoint(projectId)}/browse?${new URLSearchParams({ path })}`,
+      { signal, cache: 'no-store' },
+    ),
+  );
+}
+export async function openProjectFolderEntry(
+  projectId: string,
+  path: string,
+): Promise<{ opened: true }> {
+  return parse(
+    await fetch(
+      `${projectEndpoint(projectId)}/open-entry?${new URLSearchParams({ path })}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          apiVersion: LOCAL_API_VERSION,
+          kind: 'ProjectFolderEntryOpenRequest',
+        }),
+      },
+    ),
+  );
+}
+
 /** Opens a saved archive location on the API host; browsers never navigate file URLs. */
 export async function openArchiveFolder(
   projectId?: string,

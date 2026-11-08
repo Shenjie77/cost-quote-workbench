@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-display';
 import { Surface, Text } from '@/components/ui/presentation';
 /** Real version comparison calculated from each independent input snapshot. */
 
@@ -207,7 +208,7 @@ export function VersionComparisonView({
                 variant="numeric"
                 className="financial-numeral text-right"
               >
-                {record.mandays.toLocaleString('en-SG')}
+                {formatNumber(record.mandays)}
               </TableCell>
               <TableCell
                 variant="numeric"

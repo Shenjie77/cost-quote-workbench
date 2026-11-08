@@ -131,7 +131,7 @@ test('v2 workbook has nine stable sheets and reconciles after serialization', as
   const statement = workbook.getWorksheet('06_Cost_Statement');
   assert.ok(statement);
   const statementCode = headerColumn(statement, 'Code');
-  const statementAmount = headerColumn(statement, 'Cost (SGD)');
+  const statementAmount = headerColumn(statement, 'Total Cost (SGD)');
   const salesRow = findRow(statement, statementCode, '2');
   const inHouseRow = findRow(statement, statementCode, '2.3.1.1');
   const salesCost = formulaResult(statement.getCell(salesRow, statementAmount));

@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-display';
 import { Surface, Text } from '@/components/ui/presentation';
 /** Explicit user consent before a version is finalized or submitted to DRB. */
 import { Button } from '@/components/ui/button';
@@ -46,7 +47,7 @@ export function CostConfirmationBody({
         <dt>计算后总成本</dt>
         <dd>{formatSgd(details.totalCost)}</dd>
         <dt>总人天</dt>
-        <dd>{details.totalMandays.toLocaleString('en-SG')} MD</dd>
+        <dd>{formatNumber(details.totalMandays)} MD</dd>
       </Surface>
       <Text as="p" textRole="body-main">
         确认后仅将成本 {details.versionCode}{' '}

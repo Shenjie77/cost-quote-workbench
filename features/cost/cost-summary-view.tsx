@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-display';
 import { Surface } from '@/components/ui/presentation';
 import { GroupCostTable } from './components/group-cost-table';
 import {
@@ -159,7 +160,7 @@ export function CostSummaryView({
           },
           {
             label: 'Mandays / 人天',
-            value: totalMandays.toLocaleString('en-SG'),
+            value: formatNumber(totalMandays),
           },
           { label: 'Average / MD', value: formatSgd(averageCost) },
           { label: 'Scope / BU', value: `${scopeCount} / ${buCount}` },

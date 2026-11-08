@@ -6,7 +6,7 @@ test('money presentation groups thousands with two decimals without changing the
   const source = 123456.789;
   assert.equal(formatMoney(source), '123,456.79');
   assert.equal(source, 123456.789);
-  assert.equal(formatMoney(0), '0.00');
+  assert.equal(formatMoney(0), '-');
   assert.equal(formatMoney(-1234), '-1,234.00');
   assert.equal(formatMoney(null), '—');
 });

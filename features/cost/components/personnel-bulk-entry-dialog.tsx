@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-display';
 import {
   Surface,
   Text,
@@ -71,9 +72,7 @@ export type PersonnelBulkEntryDialogProps = {
 };
 const money = formatMoney;
 const quantity = (value: number | null) =>
-  value === null
-    ? 'Invalid'
-    : value.toLocaleString('en-SG', { maximumFractionDigits: 4 });
+  value === null ? 'Invalid' : formatNumber(value);
 const mappingOptions: { value: PersonnelBulkColumnTarget; label: string }[] = [
   { value: 'unmapped', label: 'Choose field…' },
   { value: 'ignore', label: 'Ignore column' },

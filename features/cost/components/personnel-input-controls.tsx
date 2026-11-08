@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-display';
 import { FieldSurfaceProvider } from '@/components/ui/field-surface';
 import { Text, Surface } from '@/components/ui/presentation';
 import { SelectField } from '@/components/ui/select-field';
@@ -101,8 +102,7 @@ export type PersonnelInputPatch =
       mode: 'sites' | 'mandays';
       value: number;
     };
-const number = (value: number) =>
-  value.toLocaleString('en-SG', { maximumFractionDigits: 4 });
+const number = formatNumber;
 const money = formatMoney;
 const gridInput = 'w-full min-w-0';
 const gridSelect = 'w-full min-w-0';

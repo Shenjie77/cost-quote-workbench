@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { Badge } from '@/components/ui/badge';
 import { Surface, Text } from '@/components/ui/presentation';
 /** Bulk catalogue selection stages current references before copying them into a BOQ. */
@@ -475,12 +476,7 @@ export function SubcontractCatalogOption({
           textRole="body-main"
           className="block whitespace-nowrap tabular-nums"
         >
-          {unpriced
-            ? 'Not priced'
-            : item.unitPrice!.toLocaleString('en-SG', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
+          {unpriced ? 'Not priced' : formatMoney(item.unitPrice!)}
         </Text>
         <Text as="span" tone="muted" textRole="body-small" className="block">
           {item.currency} / {item.unit || 'unit not set'}

@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { excelMoneyFormula as money } from '../../lib/excel-money.ts';
 import type { MaintenanceWorkspace } from '../maintenance/domain.ts';
 import { emptyMaintenance } from '../maintenance/domain.ts';
@@ -531,6 +532,7 @@ export async function buildCombinedQuoteWorkbookBytes(
   input: CombinedQuoteWorkbookInput,
 ) {
   const workbook = await buildCombinedQuoteWorkbook(input);
+  applyWorkbookDisplay(workbook);
   const buffer = await workbook.xlsx.writeBuffer();
   return buffer instanceof ArrayBuffer
     ? new Uint8Array(buffer)

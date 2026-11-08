@@ -70,6 +70,7 @@ const { recalculateCostRows, getAllowancePools } =
   await import('../features/cost/domain.ts');
 const { updatePersonnelCostRows } =
   await import('../features/cost/personnel-cost-rows.ts');
+const { Input } = await import('../components/ui/input.tsx');
 hooks.deregister();
 const noop = () => {};
 const walk = (node) =>
@@ -1207,4 +1208,34 @@ test('collapsed groups hide only detail rows; the same total and group controls 
   assert.match(collapsed, /data-personnel-row="B"/);
   assert.match(collapsed, /data-personnel-group="Build"/);
   assert.match(collapsed, /Visible Total/);
+});
+
+test('numeric zero renders a dash without changing the editable or submitted value', () => {
+  for (const props of [
+    { type: 'number' },
+    { money: true },
+    { inputMode: 'decimal' },
+  ]) {
+    const html = render(Input, {
+      ...props,
+      value: 0,
+      name: 'amount',
+      onChange: noop,
+    });
+    assert.match(html, /<input[^>]*value="0"/);
+    assert.match(html, /aria-hidden="true" class="ui-number-zero">-<\/span>/);
+    assert.doesNotMatch(html, /value="-"/);
+  }
+  for (const props of [
+    { type: 'text', value: '0' },
+    { type: 'number', value: '' },
+    { type: 'number', value: 12.3456 },
+  ]) {
+    const html = render(Input, { ...props, onChange: noop });
+    assert.doesNotMatch(html, /ui-number-zero/);
+  }
+  assert.match(
+    render(Input, { type: 'number', value: 12.3456, onChange: noop }),
+    /value="12.3456"/,
+  );
 });

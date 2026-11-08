@@ -1,3 +1,5 @@
+import { formatNumber } from '@/lib/number-display';
+import { includedHrAllowance } from '../hr-cost-summary';
 import {
   Worksheet,
   WorksheetToolbar,
@@ -390,7 +392,13 @@ export function CostInputSheet({
           { label: 'HR Cost / 人力成本', value: formatSgd(totalCost) },
           {
             label: 'Mandays / 人天',
-            value: `${totalMd.toLocaleString('en-SG')} MD`,
+            value: `${formatNumber(totalMd)} MD`,
+          },
+          {
+            label: 'Included Allowances / 已含补贴',
+            value: formatSgd(
+              includedHrAllowance(rows, allResourceTypes, rateSettings),
+            ),
           },
           {
             label: 'Included HQ Travel / 已含差旅',

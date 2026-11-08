@@ -1,3 +1,4 @@
+import { formatNumber, formatPercent } from '@/lib/number-display';
 import {
   Table,
   TableHeader,
@@ -32,16 +33,18 @@ export function BreakdownTable({ items }: { items: BreakdownItem[] }) {
               {item.nameZh && <Text tone="muted"> · {item.nameZh}</Text>}
             </TableCell>
             <TableCell variant="numeric">
-              {item.mandays.toLocaleString('en-SG')}
+              {formatNumber(item.mandays)}
             </TableCell>
             <TableCell variant="numeric">
-              {totalMandays
-                ? ((item.mandays / totalMandays) * 100).toFixed(1)
-                : '0.0'}
-              %
+              {formatPercent(
+                totalMandays ? (item.mandays / totalMandays) * 100 : 0,
+                1,
+              )}
             </TableCell>
             <TableCell variant="numeric">{formatSgd(item.amount)}</TableCell>
-            <TableCell variant="numeric">{item.share}%</TableCell>
+            <TableCell variant="numeric">
+              {formatPercent(item.share, 1)}
+            </TableCell>
           </TableRow>
         ))}
         {!items.length && (

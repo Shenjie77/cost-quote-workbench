@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { exportTimestamp } from '../../lib/file-names.ts';
 /** CPQ output is an internal configuration record, never a customer quotation. */
 import type { CpqArchive } from './domain.ts';
@@ -189,6 +190,7 @@ export async function buildCpqWorkbook(archive: CpqArchive) {
       fitToHeight: 0,
     };
   }
+  applyWorkbookDisplay(workbook);
   return workbook.xlsx.writeBuffer();
 }
 export async function downloadCpqArchive(

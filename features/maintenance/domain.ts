@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import type { MaintenanceVersion } from './versions.ts';
 import { calculateComponentMaintenance } from './component-pricing.ts';
 /** BOQ quantities and independently selected maintenance price references. */
@@ -366,6 +367,7 @@ export async function buildMaintenanceWorkbook(archive: MaintenanceArchive) {
     r.alignment = { wrapText: true, vertical: 'top' };
   });
   sheet.views = [{ state: 'frozen', ySplit: 5 }];
+  applyWorkbookDisplay(book);
   return new Uint8Array(await book.xlsx.writeBuffer());
 }
 

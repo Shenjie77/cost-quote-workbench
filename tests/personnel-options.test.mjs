@@ -349,7 +349,7 @@ test('exports show selected personnel assumptions, omit disabled travel cost, an
     value(
       statement.getCell(
         rowOf(statement, column(statement, 'Code'), '2.3.1.3'),
-        column(statement, 'Cost (SGD)'),
+        column(statement, 'Total Cost (SGD)'),
       ),
     ),
     0,
@@ -358,7 +358,7 @@ test('exports show selected personnel assumptions, omit disabled travel cost, an
     value(
       statement.getCell(
         rowOf(statement, column(statement, 'Code'), '2'),
-        column(statement, 'Cost (SGD)'),
+        column(statement, 'Total Cost (SGD)'),
       ),
     ),
     expected,
@@ -374,7 +374,7 @@ test('exports show selected personnel assumptions, omit disabled travel cost, an
     value(
       enabledStatement.getCell(
         rowOf(enabledStatement, column(enabledStatement, 'Code'), '2.3.1.3'),
-        column(enabledStatement, 'Cost (SGD)'),
+        column(enabledStatement, 'Total Cost (SGD)'),
       ),
     ),
     1150,

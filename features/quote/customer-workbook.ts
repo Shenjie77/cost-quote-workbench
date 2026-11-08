@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { quoteFieldValues } from './document-fields.ts';
 import type { QuoteWorkbookInput } from './export-quote-workbook.ts';
 import { structuredBodyRows, defaultBodyTitles } from './structured-body.ts';
@@ -180,5 +181,6 @@ export async function buildCustomerWorkbook(input: QuoteWorkbookInput) {
   );
   sheet.pageSetup.printArea = `B2:G${row - 1}`;
   sheet.headerFooter.oddFooter = 'Page &P of &N';
+  applyWorkbookDisplay(workbook);
   return workbook.xlsx.writeBuffer();
 }

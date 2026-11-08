@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 /** Export an immutable annual maintenance archive using the same grid as quotation exports. */
 import type { MaintenanceArchive } from './domain.ts';
 import { writeMaintenanceTable } from './workbook-table.ts';
@@ -26,5 +27,6 @@ export async function buildComponentWorkbook(archive: MaintenanceArchive) {
   summary.annual.forEach((item) => annual.addRow([item.year, item.total]));
   annual.getColumn(2).numFmt = '#,##0.00';
   book.calcProperties.fullCalcOnLoad = true;
+  applyWorkbookDisplay(book);
   return new Uint8Array(await book.xlsx.writeBuffer());
 }

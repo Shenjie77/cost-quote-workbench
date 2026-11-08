@@ -129,7 +129,7 @@ for (const count of [1, 8, 30])
       if (row.line) {
         assert.equal(sheet.getCell(`B${n}`).value, row.number);
         assert.equal(sheet.getRow(n).height, 31);
-        assert.equal(sheet.getCell(`G${n}`).numFmt, '#,##0.00');
+        assert.equal(sheet.getCell(`G${n}`).numFmt, '#,##0.00;-#,##0.00;"-"');
       }
       if (row.role === 'category')
         assert.equal(sheet.getCell(`C${n}`).font.color.argb, 'FF123456');
@@ -427,7 +427,7 @@ test('quote-owned custom sections generate chapters, isolate category discounts,
       .getRow(data.template.excel.body.startRow + plan.length - 1);
     assert.equal(row.getCell(3).font.size, 18);
     assert.equal(row.getCell(3).font.color.argb, 'FF008080');
-    assert.equal(row.getCell(7).numFmt, '"SGD "#,##0.000');
+    assert.equal(row.getCell(7).numFmt, '"SGD "#,##0.000;-"SGD "#,##0.000;"-"');
     assert.equal(row.getCell(7).fill.fgColor.argb, 'FFABCDEF');
     assert.equal(row.getCell(7).border.top.style, 'double');
     assert.equal(row.getCell(7).result, 360);

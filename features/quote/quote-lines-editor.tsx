@@ -1,3 +1,4 @@
+import { formatPercent } from '@/lib/number-display';
 import { WorksheetToolbar } from '@/components/workbench/worksheet';
 import { Surface, Text } from '@/components/ui/presentation';
 import { CheckInput } from '@/components/ui/check-input';
@@ -713,10 +714,11 @@ export function QuoteLinesEditor({
                       />
                     ) : (
                       <>
-                        {totalCost > 0
-                          ? (((costs[index] ?? 0) / totalCost) * 100).toFixed(2)
-                          : '0.00'}
-                        %
+                        {formatPercent(
+                          totalCost > 0
+                            ? ((costs[index] ?? 0) / totalCost) * 100
+                            : 0,
+                        )}
                       </>
                     )}
                   </TableCell>

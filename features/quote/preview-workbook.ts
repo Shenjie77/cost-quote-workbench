@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import type { BodyRow } from './structured-body.ts';
 import { roundMoney } from '../cost/domain.ts';
 import type { QuoteLine } from './excel-template-types.ts';
@@ -226,5 +227,6 @@ export async function buildQuotePreviewWorkbook(
   for (const text of input.assumptions) paragraph(`• ${text}`);
   sheet.pageSetup.printArea = `A1:F${n - 1}`;
   sheet.headerFooter.oddFooter = 'PREVIEW · Page &P of &N';
+  applyWorkbookDisplay(workbook);
   return workbook.xlsx.writeBuffer();
 }

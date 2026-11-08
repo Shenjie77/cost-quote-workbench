@@ -1,3 +1,5 @@
+import { formatMoney } from '@/lib/money';
+import { formatNumber } from '@/lib/number-display';
 import {
   Surface,
   Text,
@@ -114,10 +116,7 @@ export function HQTravelPanel({
             textRole="body-main"
             className="mt-1 tabular-nums"
           >
-            {summary.totalCost.toLocaleString('en-SG', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {formatMoney(summary.totalCost)}
           </Text>
         </div>
       </Surface>
@@ -132,7 +131,7 @@ export function HQTravelPanel({
             HQ effort{' '}
           </Text>
           <strong className="tabular-nums">
-            {summary.hqMandays.toLocaleString('en-SG')} MD
+            {formatNumber(summary.hqMandays)} MD
           </strong>
         </span>
         <span>
@@ -140,7 +139,7 @@ export function HQTravelPanel({
             Equivalent{' '}
           </Text>
           <strong className="tabular-nums">
-            {summary.months.toFixed(2)} months
+            {formatNumber(summary.months, 2)} months
           </strong>
         </span>
         {summary.hqMandays > 0 && (

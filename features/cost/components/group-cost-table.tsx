@@ -1,3 +1,4 @@
+import { formatNumber, formatPercent } from '@/lib/number-display';
 import { HR_COST } from '../../../lib/business-labels.ts';
 import { Surface, Text } from '@/components/ui/presentation';
 import { Input } from '@/components/ui/input';
@@ -34,9 +35,9 @@ const measures = [
 ] as const;
 const display = (key: (typeof measures)[number][0], value: number) =>
   key === 'mandays'
-    ? roundQuantity(value).toLocaleString('en-SG')
+    ? formatNumber(roundQuantity(value))
     : key === 'share'
-      ? `${(value * 100).toFixed(1)}%`
+      ? formatPercent(value * 100, 1)
       : formatSgd(roundMoney(value));
 
 export function GroupCostTable({

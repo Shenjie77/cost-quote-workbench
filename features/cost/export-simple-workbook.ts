@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { HR_COST } from '../../lib/business-labels.ts';
 import {
   buildGroupCostSummary,
@@ -938,7 +939,7 @@ const addStatement = (
   });
   setRowValues(header, [
     'Report Item (SGD) / 报表项',
-    'Cost (SGD) / 成本',
+    'Total Cost (SGD) / 总成本',
     ...categories.map((category) => `${category.label} Cost (SGD) / 成本`),
   ]);
   categories.forEach((_, index) => {
@@ -1216,6 +1217,7 @@ export const buildSimpleCostWorkbook = async (
       workbook.removeWorksheet(sheet.id);
   linkSimpleCostFormulas(workbook, snapshot, cellReferences);
   unmergeWorkbook(workbook);
+  applyWorkbookDisplay(workbook);
   return workbook;
 };
 
@@ -1230,6 +1232,7 @@ export const buildSimpleCostWorkbookBytes = async (
     requestedLayout,
     selectedSheets,
   );
+  applyWorkbookDisplay(workbook);
   const buffer = await workbook.xlsx.writeBuffer();
   return buffer instanceof ArrayBuffer
     ? new Uint8Array(buffer)

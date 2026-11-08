@@ -1,3 +1,4 @@
+import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { quoteFieldValues } from './document-fields.ts';
 import { quotationProjectName } from './template-text.ts';
 import { unmergeWorkbook } from '../../lib/unmerged-workbook.ts';
@@ -247,6 +248,7 @@ export const buildQuoteWorkbookBuffer = async (
     });
   }
   unmergeWorkbook(workbook);
+  applyWorkbookDisplay(workbook);
   return workbook.xlsx.writeBuffer();
 };
 

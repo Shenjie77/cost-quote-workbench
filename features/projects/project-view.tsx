@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/number-display';
 import { Surface, Text } from '@/components/ui/presentation';
 import { SelectField } from '@/components/ui/select-field';
 /**
@@ -104,11 +105,7 @@ export function ProjectView({
         {[
           ['Projects', '项目数', visibleProjects.length],
           ['Portfolio Cost', '项目总成本', formatSgd(totals.cost)],
-          [
-            'Total Mandays',
-            '项目总人天',
-            totals.mandays.toLocaleString('en-SG'),
-          ],
+          ['Total Mandays', '项目总人天', formatNumber(totals.mandays)],
           ['Portfolio Quote', '项目总报价', formatSgd(totals.quote)],
         ].map(([label, translation, value]) => (
           <div key={label} className="flex items-baseline gap-2">
