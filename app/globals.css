@@ -256,6 +256,7 @@
   .wb-project-picker {
     width: var(--project-picker-width);
     min-width: 0;
+    max-width: 100%;
   }
 
   @media (min-width: 1024px) {

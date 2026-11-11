@@ -80,7 +80,9 @@ export function attachColumnResizing(table: HTMLTableElement): () => void {
   const apply = () => {
     table.style.tableLayout = 'fixed';
     table.style.width = `${widths.reduce((sum, width) => sum + width, 0)}px`;
-    table.style.minWidth = table.style.width;
+    // Saved column widths remain the overflow baseline, but a larger workspace
+    // must fill with the table rather than leave unused space beside it.
+    table.style.minWidth = '100%';
     cols.forEach((col, i) => {
       col.style.width = `${widths[i]}px`;
     });

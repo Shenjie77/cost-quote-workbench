@@ -98,7 +98,7 @@
   --type-body-small-line: 16px;
   --type-body-small-weight: 400;
   --type-body-small-tracking: 0em;
-  --page-max-width: 1800px;
+  --page-max-width: none;
   --page-padding: var(--space-5);
   --section-gap: var(--space-3);
   --module-padding: var(--space-3);

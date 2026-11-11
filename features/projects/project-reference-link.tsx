@@ -1,6 +1,7 @@
 import { Surface, Text } from '@/components/ui/presentation';
 /** Safe external links shared across project context bars. */
 import { ArrowUpRight } from 'lucide-react';
+import { useWorkbenchLanguage } from '@/features/workbench/workbench-language';
 /** References may contain legacy notes; only explicit web addresses are links. */
 export function safeProjectReferenceUrl(value?: string): string | null {
   const address = value?.trim();
@@ -28,14 +29,16 @@ export function ReferenceLink({
   label: string;
   value?: string;
 }) {
+  const { enabled, label: translate } = useWorkbenchLanguage();
+  const text = (en: string, zh: string) => (enabled ? translate(en, zh) : en);
   const href = safeProjectReferenceUrl(value);
   return href ? (
     <Surface
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Open ${label} in a new tab`}
-      title={href}
+      aria-label={text(`Open ${label} in a new tab`, `在新标签页打开 ${label}`)}
+      title={text(`Open ${label} in a new tab`, `在新标签页打开 ${label}`)}
       as="a"
       variant="body"
       tone="primary"
@@ -50,9 +53,15 @@ export function ReferenceLink({
       as="span"
       tone="muted"
       textRole="body-small"
-      title={value?.trim() || `${label} link is not set`}
+      title={text(
+        `Set a valid ${label} link in Project info`,
+        `请在项目资料中设置有效的 ${label} 链接`,
+      )}
     >
-      {label}: {value?.trim() ? 'Reference only' : 'Not set'}
+      {label}:{' '}
+      {value?.trim()
+        ? text('Reference only', '仅备注')
+        : text('Not set', '未设置')}
     </Text>
   );
 }

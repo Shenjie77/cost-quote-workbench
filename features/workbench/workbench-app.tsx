@@ -21,6 +21,7 @@ import {
 } from '@/features/quote/catalog-domain';
 import { CalculationDraftPage } from '@/features/calculation/calculation-draft-page';
 import { ContextBand } from '@/features/projects/project-context-band';
+import { ReferenceLink } from '@/features/projects/project-reference-link';
 
 import { readableFileStem, exportTimestamp } from '../../lib/file-names';
 
@@ -2834,16 +2835,23 @@ function ProjectSessionApp({
               />
             </div>
 
-            <Text className="truncate" tone="muted">
-              {ssr.proposalNumber || activeProjectId}
-            </Text>
+            <div className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-2">
+              <Text tone="muted">{label('Proposal Number', '提案编号')}</Text>
+              <Text className="break-all">
+                {ssr.proposalNumber || label('Not set', '未设置')}
+              </Text>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              <ReferenceLink label="iSale" value={ssr.companyUrl} />
+              <ReferenceLink label="CPQ" value={ssr.cpqUrl} />
+            </div>
             <Text>
               {activeVersion} ·{' '}
               {synchronizedVersions.find((v) => v.code === activeVersion)
                 ?.state || 'Draft'}
             </Text>
             <div className="flex-1" />
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <Button
                 variant="ghost"
                 size="sm"
