@@ -3,6 +3,7 @@
 export type CostViewKey = 'input' | 'subcontract' | 'summary' | 'compare';
 
 export type BreakdownItem = {
+  key?: string;
   name: string;
   nameZh: string;
   amount: number;

@@ -1,3 +1,4 @@
+import { buildCategoryDimensionSummary } from './category-dimension-summary';
 import { formatNumber } from '@/lib/number-display';
 import { Surface } from '@/components/ui/presentation';
 import { GroupCostTable } from './components/group-cost-table';
@@ -17,9 +18,7 @@ import {
 import { BreakdownTable } from '@/features/cost/components/breakdown-table';
 import { CostStatementTable } from '@/features/cost/components/cost-statement-table';
 import {
-  buildReconciledCostDimensionSummary,
   buildCostStatementRows,
-  buildSubcontractScopeSummary,
   getCostSummaryStatementCode,
   getCostStatementValues,
   totalRowMandays,
@@ -96,44 +95,20 @@ export function CostSummaryView({
     subcontractStartYear,
   );
   const toBreakdown = (grouped: CostDimensionSummary[]): BreakdownItem[] =>
-    grouped.map((item, index) => ({
-      name: item.label,
-      nameZh:
-        statementRows.find(
-          (statement) =>
-            statement.code === getCostSummaryStatementCode(item.key),
-        )?.zh || '',
-      amount: item.cost,
-      mandays: item.mandays,
-      share: Number((item.shareRatio * 100).toFixed(1)),
-      color: palette[index % palette.length],
-    }));
-  const makeBreakdown = (
-    dimension: 'scope' | 'bu' | 'resourceType',
-  ): BreakdownItem[] => {
-    const grouped = buildReconciledCostDimensionSummary(
-      rows,
-      dimension,
-      resourceTypes,
-      travelCost,
-      manualCosts,
-      subcontractCost,
-      { includeRisk: true },
-      subcontractStartYear,
-    );
-    return toBreakdown(grouped);
-  };
-  const scopeBreakdown = makeBreakdown('scope');
-  const buBreakdown = makeBreakdown('bu');
-  const resourceBreakdown = makeBreakdown('resourceType');
-  const subcontractBreakdown = toBreakdown(
-    buildSubcontractScopeSummary(
-      rows,
-      resourceTypes,
-      subcontractCost,
-      subcontractStartYear,
-    ),
-  );
+    grouped.map((item, index) => {
+      const statement = statementRows.find(
+        (row) => row.code === getCostSummaryStatementCode(item.key),
+      );
+      return {
+        key: item.key,
+        name: statement ? `${statement.code} · ${statement.en}` : item.label,
+        nameZh: statement?.zh || '',
+        amount: item.cost,
+        mandays: item.mandays,
+        share: Number((item.shareRatio * 100).toFixed(1)),
+        color: palette[index % palette.length],
+      };
+    });
   const groups = buildGroupCostSummary(
     rows,
     resourceTypes,
@@ -142,7 +117,23 @@ export function CostSummaryView({
     subcontractCost,
     subcontractStartYear,
   );
-  const categoryBreakdown = buildGroupCostSections(groups).map((section) => ({
+  const categorySections = buildGroupCostSections(groups);
+  const makeSections = (
+    dimension: 'scope' | 'bu' | 'resourceType' | 'subcontract',
+  ) =>
+    buildCategoryDimensionSummary(
+      rows,
+      dimension,
+      resourceTypes,
+      categorySections,
+      subcontractCost,
+      subcontractStartYear,
+    ).map((section) => ({
+      key: section.key,
+      label: section.label,
+      items: toBreakdown(section.items),
+    }));
+  const categoryBreakdown = categorySections.map((section) => ({
     name: section.label,
     nameZh: '',
     amount: section.totals.total,
@@ -211,25 +202,32 @@ export function CostSummaryView({
               id: 'bu',
               en: 'BU',
               zh: 'BU 汇总',
-              content: <BreakdownTable items={buBreakdown} />,
+              content: <BreakdownTable sections={makeSections('bu')} />,
             },
             {
               id: 'resource',
               en: 'Resource & level',
               zh: '资源与级别',
-              content: <BreakdownTable items={resourceBreakdown} />,
+              content: (
+                <BreakdownTable sections={makeSections('resourceType')} />
+              ),
             },
             {
               id: 'scope',
               en: 'Scope',
               zh: '工作范围',
-              content: <BreakdownTable items={scopeBreakdown} />,
+              content: <BreakdownTable sections={makeSections('scope')} />,
             },
             {
               id: 'subcontract',
               en: 'Subcontract',
               zh: '分包汇总',
-              content: <BreakdownTable items={subcontractBreakdown} />,
+              content: (
+                <BreakdownTable
+                  sections={makeSections('subcontract')}
+                  totalLabel="Total Subcontract Cost"
+                />
+              ),
             },
           ]}
         />

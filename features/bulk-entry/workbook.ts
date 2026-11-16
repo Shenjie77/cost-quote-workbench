@@ -1,5 +1,6 @@
 import { entryGridHeader, type GuidedColumn } from './column-guide.ts';
-import type { ICellData } from '@univerjs/core';
+import { CellValueType, type ICellData } from '@univerjs/core';
+import { ERROR_TYPE_SET, type ErrorType } from '@univerjs/engine-formula';
 import {
   tableWorkbook,
   type CalculationDocument,
@@ -125,7 +126,12 @@ export function readEntrySheet(
     for (const [c, col] of spec.columns.entries()) {
       const cell: ICellData | undefined = cells[c];
       let value = cell?.v ?? '';
-      if (cell?.f || cell?.t === 4) {
+      // FORCE_STRING is intentional apostrophe-prefixed text, not an error type.
+      const spreadsheetError =
+        cell?.t !== CellValueType.FORCE_STRING &&
+        typeof value === 'string' &&
+        ERROR_TYPE_SET.has(value as ErrorType);
+      if (cell?.f || spreadsheetError) {
         fail(
           r + 1,
           c + 1,

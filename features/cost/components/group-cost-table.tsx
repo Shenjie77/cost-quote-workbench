@@ -1,4 +1,8 @@
 import { formatNumber, formatPercent } from '@/lib/number-display';
+import {
+  SummarySectionHeader,
+  categorySubtotalLabel,
+} from './summary-section-header';
 import { HR_COST } from '../../../lib/business-labels.ts';
 import { Surface, Text } from '@/components/ui/presentation';
 import { Input } from '@/components/ui/input';
@@ -173,13 +177,11 @@ export function GroupCostTable({
         <TableBody>
           {sections.map((section) => (
             <Fragment key={section.key}>
-              <TableRow tone="subtotal">
-                <TableCell colSpan={12}>
-                  {section.kind === 'Category'
-                    ? `Category: ${section.label}`
-                    : section.label}
-                </TableCell>
-              </TableRow>
+              <SummarySectionHeader
+                label={section.label}
+                columns={12}
+                category={section.kind === 'Category'}
+              />
               {section.items.map((item) => (
                 <TableRow key={item.key}>
                   <TableCell>
@@ -232,7 +234,7 @@ export function GroupCostTable({
               <TableRow tone="subtotal">
                 <TableCell colSpan={3}>
                   {section.kind === 'Category'
-                    ? `${section.label} — Category Subtotal`
+                    ? categorySubtotalLabel(section.label)
                     : 'Project Accounts Subtotal'}
                 </TableCell>
                 {measures.map(([key]) => (

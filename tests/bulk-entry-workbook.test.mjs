@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { CellValueType } from '@univerjs/core';
+import { ERROR_TYPE_SET } from '@univerjs/engine-formula';
 import {
   entryWorkbook,
   readEntrySheet,
@@ -29,6 +31,42 @@ function fill(doc, id, row, values) {
     values.map((v, c) => [c, { v, t: typeof v === 'number' ? 2 : 1 }]),
   );
 }
+test('apostrophe-forced item codes preserve digits and leading zeroes through validation and TSV', () => {
+  const sheet = {
+    id: 'codes',
+    name: 'Codes',
+    columns: [{ key: 'code', label: 'Item Code', kind: 'text' }],
+  };
+  for (const code of ['12345', '0012345', '12345678901234567890']) {
+    const doc = entryWorkbook([sheet]);
+    doc.workbook.sheets.codes.cellData[1] = {
+      0: { v: code, t: CellValueType.FORCE_STRING },
+    };
+    const read = readEntrySheet(doc, sheet);
+    assert.deepEqual(read.issues, []);
+    assert.equal(read.rows[0].values.code, code);
+    assert.equal(entryTsv(sheet, read.rows), `"Item Code"\n"${code}"`);
+  }
+});
+test('formulas remain blocked even with forced text metadata, and pasted error values are rejected', () => {
+  for (const cell of [
+    { f: '=1+1', v: 2, t: CellValueType.NUMBER },
+    { f: '=1+1', v: '2', t: CellValueType.FORCE_STRING },
+    ...Array.from(ERROR_TYPE_SET, (v) => ({ v, t: CellValueType.STRING })),
+  ]) {
+    const doc = entryWorkbook([spec]);
+    fill(doc, spec.id, 1, ['Setup', 'Network', 'LOCAL-L1', 2]);
+    doc.workbook.sheets.personnel.cellData[1][0] = cell;
+    assert.ok(
+      readEntrySheet(doc, spec).issues.some(
+        (issue) =>
+          issue.row === 2 &&
+          issue.column === 1 &&
+          /Paste values only/.test(issue.message),
+      ),
+    );
+  }
+});
 test('fixed workbook preserves named sheets, frozen headers, multiline paste and personnel cost rules', () => {
   const doc = entryWorkbook([spec]);
   fill(doc, spec.id, 1, ['Install\nand test', 'Network', 'LOCAL-L1', 2.5]);

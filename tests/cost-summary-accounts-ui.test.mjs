@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { makeCostSnapshot } from './helpers.mjs';
 import {
@@ -113,7 +114,11 @@ test('Cost Statement opens first; locked summaries keep named accounts and a sep
   );
   const breakdowns = view
     .filter((node) => node.type === BreakdownTable)
-    .map((node) => node.props.items);
+    .map(
+      (node) =>
+        node.props.sections?.flatMap((section) => section.items) ??
+        node.props.items,
+    );
   assert.equal(breakdowns.length, 5);
   assert.equal(
     roundMoney(breakdowns[0].reduce((sum, item) => sum + item.amount, 0)),
@@ -191,4 +196,50 @@ test('peer service accounts share the same row style while Settlement stays edit
   locked.props.onChange({ target: { value: '999' } });
   assert.equal(manualCosts.settlement, 123.45);
   assert.equal(writes, 1);
+});
+
+test('category dimension worksheets show separate sections, scoped percentages and reconciled subtotals', () => {
+  const snapshot = makeCostSnapshot();
+  snapshot.costRows = ['Service A', 'Service B'].map((category, index) => ({
+    ...structuredClone(snapshot.costRows[0]),
+    id: `category-${index}`,
+    category,
+    scope: 'Same scope',
+    bu: 'Same BU',
+  }));
+  const nodes = walk(
+    CostSummaryView({
+      rows: snapshot.costRows,
+      resourceTypes: snapshot.resourceTypes,
+      travelCost: getHQTravelSummary(
+        snapshot.costRows,
+        snapshot.resourceTypes,
+        snapshot.travelSettings,
+      ).totalCost,
+      travelSettings: snapshot.travelSettings,
+      manualCosts: snapshot.manualCosts,
+      setManualCosts: () => {
+        throw new Error('Read-only summary must not write');
+      },
+    }),
+  );
+  const tabs = nodes.find((node) => node.type === TaskTabs).props.items;
+  for (const id of ['bu', 'resource', 'scope', 'subcontract']) {
+    const table = tabs.find((tab) => tab.id === id).content;
+    assert.deepEqual(
+      table.props.sections.map((section) => section.label),
+      ['Service A', 'Service B'],
+    );
+    const html = renderToStaticMarkup(table);
+    assert.ok(!html.includes('Option'));
+    assert.match(html, /data-tone="subtotal"/);
+    for (const label of [
+      'Category: Service A',
+      'Category: Service B',
+      'Category Subtotal',
+      id === 'subcontract' ? 'Total Subcontract Cost' : 'Total Cost with Risk',
+      'Cost % / 分类内成本',
+    ])
+      assert.ok(html.includes(label), `${id}: ${label}`);
+  }
 });
