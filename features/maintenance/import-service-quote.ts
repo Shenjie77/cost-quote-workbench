@@ -39,8 +39,17 @@ export type ServiceQuoteGroup = {
 };
 const normalize = (value: unknown) =>
   String(value)
+    .normalize('NFKC')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
+/** Header/footer detection ignores non-label cells; actual imported fields remain strictly validated. */
+function labelValue(value: unknown): string {
+  try {
+    return String(importCellValue(value));
+  } catch {
+    return '';
+  }
+}
 /** Uncached formulas and blank prices are unavailable, never silently interpreted as free maintenance. */
 function number(value: unknown): number | null {
   const text = String(importCellValue(value)).trim();
@@ -104,39 +113,8 @@ export async function inspectServiceQuote(
   const ExcelJS = (await import('exceljs')).default,
     book = new ExcelJS.Workbook();
   await book.xlsx.load(bytes as never);
-  const sheet = sheetName
-    ? book.getWorksheet(sheetName)
-    : book.worksheets.find((sheet) => {
-        let found = false;
-        for (let row = 1; row <= Math.min(30, sheet.rowCount); row++) {
-          const cells = sheet.getRow(row).values as unknown[];
-          if (
-            cells.some(
-              (value) => normalize(importCellValue(value)) === 'nodeinfo',
-            )
-          )
-            found = true;
-        }
-        return found;
-      });
-  if (!sheet) throw new Error('未找到含 Node Info 的报价页签');
-  if (sheet.rowCount > 50000 || sheet.columnCount > 200)
-    throw new Error('报价表超出支持的行列范围');
-  let header = 0;
-  const columns = new Map<string, number>();
-  for (let row = 1; row <= Math.min(30, sheet.rowCount); row++) {
-    sheet.getRow(row).eachCell((cell) => {
-      if (normalize(importCellValue(cell.value)) === 'nodeinfo') header = row;
-    });
-    if (header) {
-      sheet
-        .getRow(row)
-        .eachCell((cell, col) =>
-          columns.set(normalize(importCellValue(cell.value)), col),
-        );
-      break;
-    }
-  }
+  // A cover/instruction sheet can mention Node Info without being a quote table.
+  // Examine complete headers, not the first matching cell; unrelated formulas are not data.
   const required = [
     'node',
     'nodeinfo',
@@ -145,8 +123,55 @@ export async function inspectServiceQuote(
     'totalamountoflpbpricesgd',
     'totalamountofcustomerpricesgd',
   ];
+  const aliases: Record<string, string> = {
+    qty: 'quantity',
+    totallpbpricesgd: 'totalamountoflpbpricesgd',
+    totalcustomerpricesgd: 'totalamountofcustomerpricesgd',
+  };
+  const candidates: {
+    sheet: import('exceljs').Worksheet;
+    header: number;
+    columns: Map<string, number>;
+  }[] = [];
+  const sheets = sheetName
+    ? [book.getWorksheet(sheetName)].filter((sheet) => sheet !== undefined)
+    : book.worksheets;
+  for (const candidate of sheets) {
+    if (candidate.rowCount > 50000 || candidate.columnCount > 200) {
+      if (sheetName) throw new Error('报价表超出支持的行列范围');
+      continue;
+    }
+    for (let row = 1; row <= candidate.rowCount; row++) {
+      const columns = new Map<string, number>();
+      candidate.getRow(row).eachCell((cell, col) => {
+        const key = normalize(labelValue(cell.value));
+        if (key) columns.set(aliases[key] ?? key, col);
+      });
+      if (columns.has('nodeinfo'))
+        candidates.push({ sheet: candidate, header: row, columns });
+      if (required.every((key) => columns.has(key))) break;
+    }
+  }
+  const complete = candidates.filter(({ columns }) =>
+    required.every((key) => columns.has(key)),
+  );
+  const match =
+    complete[0] ??
+    candidates.sort(
+      (a, b) =>
+        required.filter((key) => b.columns.has(key)).length -
+        required.filter((key) => a.columns.has(key)).length,
+    )[0];
+  if (!match)
+    throw new Error(
+      '未找到报价表头。需要 Node、Node Info、Quantity 以及 SGD 单价和总价列；普通设备 BOQ 请使用产品 BOQ 导入。',
+    );
+  const { sheet, header, columns } = match;
   const missing = required.filter((key) => !columns.has(key));
-  if (missing.length) throw new Error(`缺少报价列：${missing.join(', ')}`);
+  if (missing.length)
+    throw new Error(
+      `页签“${sheet.name}”第 ${header} 行缺少报价列：${missing.join(', ')}`,
+    );
   const cell = (row: number, key: string) =>
     columns.has(key)
       ? sheet.getRow(row).getCell(columns.get(key)!).value
@@ -204,7 +229,7 @@ export async function inspectServiceQuote(
       /^\d+$/.test(node) && Boolean(modelFromNodeInfo(info));
     let isTotal = false;
     sheet.getRow(row).eachCell((entry) => {
-      const label = String(importCellValue(entry.value))
+      const label = labelValue(entry.value)
         .normalize('NFKC')
         .replace(/[\u200B-\u200D\uFEFF]/g, '')
         .trim()

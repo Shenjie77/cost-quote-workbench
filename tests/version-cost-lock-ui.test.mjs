@@ -202,7 +202,7 @@ test('version controls keep Open and unlocked versions usable while blocking loc
   }
 });
 
-test('cost toolbar retains version information, current status, master apply and both exports', () => {
+test('cost toolbar retains version information, current status, master apply and unified export', () => {
   const selections = [],
     updates = [];
   let applies = 0,
@@ -243,8 +243,7 @@ test('cost toolbar retains version information, current status, master apply and
   assert.deepEqual(updates, [['V3', 'Suspended']]);
   assert.equal(applies, 1);
   assert.match(html, /Current version status/);
-  assert.match(html, /Simple Export/);
-  assert.match(html, /Export Cost Workbook/);
+  assert.match(html, /Export Excel/);
   const apply = html.match(
     /<button[^>]*>(?:(?!<\/button>)[\s\S])*Apply Master Rates(?:(?!<\/button>)[\s\S])*<\/button>/,
   )?.[0];

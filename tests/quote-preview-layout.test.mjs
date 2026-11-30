@@ -47,6 +47,12 @@ const loader = registerHooks({
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
+    if (url.endsWith('/features/cost/use-personnel-table-view.ts'))
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: `export const usePersonnelTableView = () => ({ columnSettings: { ready: true }, layout: { grouped: false, yearIndex: 'all', columns: ['scope', 'totalCost'] } });`,
+      };
     if (!url.endsWith('.tsx') || url.includes('/node_modules/'))
       return nextLoad(url, context);
     return {
@@ -62,6 +68,8 @@ const loader = registerHooks({
     };
   },
 });
+const { ReviewWorkbookExport } =
+  await import('../features/quote/review-workbook-export.tsx');
 const { QuoteView } = await import('../features/quote/quote-view.tsx');
 const { QuoteExportDialog } =
   await import('../features/quote/quote-export-dialog.tsx');
@@ -239,7 +247,7 @@ test('internal combined export is available without a customer template and resp
   props.versionState = 'Draft';
   const button = () =>
     walk(harness(QuoteView, props)()).find(
-      (node) => node.props.triggerLabel === 'Quotation + Simple Cost',
+      (node) => node.type === ReviewWorkbookExport,
     );
   assert.equal(button().props.disabled, false);
   props.costErrors = ['Invalid cost'];

@@ -491,9 +491,10 @@ test('simple cost export includes the Subcon summary and validates format before
       },
     );
     assert.equal(result.status, 0, JSON.stringify(result.response));
-    assert.equal(result.response.data.sheets.length, 9);
+    assert.equal(result.response.data.sheets.length, 10);
     assert.deepEqual(result.response.data.sheets, [
       'Cost Detail',
+      'Subcon Detail',
       'Summary Group',
       'Summary Scope',
       'Summary BU',

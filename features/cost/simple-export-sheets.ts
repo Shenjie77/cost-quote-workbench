@@ -59,18 +59,18 @@ export function getAvailableSimpleCostSheets(
       description: 'Subcontract base year, annual uplifts and price factors.',
     });
 
-  // The shared Subcon exporter adds detail and site sheets only when BOQ lines exist.
+  // Keep the detail tab available even for an empty BOQ; site sheets require deployment data.
   const hasSubcontractDetails =
     subcontractCostDetails(
       snapshot.subcontractCost,
       getY1Year(snapshot.rateSettings),
     ).length > 0;
+  sheets.push({
+    id: 'Subcon Detail',
+    label: 'Subcon Detail',
+    description: 'Subcontract BOQ items, unit prices and annual costs.',
+  });
   if (hasSubcontractDetails) {
-    sheets.push({
-      id: 'Subcon Detail',
-      label: 'Subcon Detail',
-      description: 'Subcontract BOQ items, unit prices and annual costs.',
-    });
     if (
       snapshot.subcontractCost?.mode === 'site-types' &&
       snapshot.subcontractCost.siteTypes.length

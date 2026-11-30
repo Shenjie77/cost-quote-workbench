@@ -28,6 +28,7 @@ import {
 export type CombinedQuoteWorkbookInput = {
   costSnapshot: CostExportSnapshot;
   pricing: PricingSettings;
+  includeQuote?: boolean;
   maintenance?: MaintenanceWorkspace;
   selectedSheets?: readonly SimpleCostSheetId[];
   personnelLayout?: PersonnelTableLayout;
@@ -133,6 +134,7 @@ export async function buildCombinedQuoteWorkbook(
   const {
     costSnapshot: snapshot,
     pricing,
+    includeQuote = true,
     selectedSheets,
     personnelLayout,
     maintenance: maintenanceInput,
@@ -142,6 +144,8 @@ export async function buildCombinedQuoteWorkbook(
     selectedSheets ?? available.map((sheet) => sheet.id),
   );
   selected.add('Cost Statement');
+  if (!includeQuote)
+    return buildSimpleCostWorkbook(snapshot, personnelLayout, [...selected]);
   const allocation = calculateBuCostAllocation(snapshot);
   const result = calculatePricing(
     allocation.totalCost,

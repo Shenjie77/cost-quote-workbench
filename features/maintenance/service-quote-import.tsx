@@ -77,6 +77,12 @@ export function ServiceQuoteImport({
     [discountConfirmed, setDiscountConfirmed] = useState(false),
     [counts, setCounts] = useState<Record<string, number>>({}),
     [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
+  const reportError = (cause: unknown) => {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    setError(message);
+    announce(message);
+  };
   const [mergeRows, setMergeRows] = useState<number[]>([]);
   const [groupEditing, setGroupEditing] = useState(false);
   const [platformName, setPlatformName] = useState('');
@@ -113,12 +119,16 @@ export function ServiceQuoteImport({
   }, [refresh]);
   /** An uploaded file remains available as evidence even when its contents need correction. */
   const upload = async (selected: File[]) => {
-    if (uploading.current || (canApply && !canApply())) return;
+    if (uploading.current) return;
+    if (canApply && !canApply()) {
+      reportError('当前项目尚未就绪或正在切换，请稍后重新选择 Excel。');
+      return;
+    }
     if (
       selected.length !== 1 ||
       !selected[0].name.toLowerCase().endsWith('.xlsx')
     ) {
-      setError('每次请上传一个 .xlsx 报价文件');
+      reportError('每次请上传一个 .xlsx 报价文件');
       return;
     }
     const file = selected[0];
@@ -126,9 +136,13 @@ export function ServiceQuoteImport({
     setBusy(true);
     onBusy(true);
     setError('');
+    setProgress(`正在保存当前维保版本，准备识别 ${file.name}…`);
     try {
       if (!(await onSave())) throw new Error('请先保存当前维保版本');
-      if (!mounted.current || (canApply && !canApply())) return;
+      if (!mounted.current) return;
+      if (canApply && !canApply())
+        throw new Error('项目状态已改变，本次导入已取消，请重新选择 Excel。');
+      setProgress(`正在归档 ${file.name}…`);
       const archived = await archiveProjectFile(projectId, file, {
         category: 'maintenance',
         versionCode,
@@ -136,12 +150,18 @@ export function ServiceQuoteImport({
       });
       if (!mounted.current) return;
       previewFileId.current = archived.id;
-      await refresh();
+      // Refreshing the evidence list must not gate local Excel recognition.
+      void refresh();
+      setProgress(`正在识别 ${file.name} 的工作表、型号与价格…`);
       const parsed = await inspectServiceQuote(
         new Uint8Array(await file.arrayBuffer()),
         file.name,
       );
-      if (!mounted.current || (canApply && !canApply())) return;
+      if (!mounted.current) return;
+      if (canApply && !canApply())
+        throw new Error(
+          '项目状态已改变，Excel 已归档但未导入，请重新选择文件。',
+        );
       setPreview(parsed);
       setParts(parsed.parts);
       setMergeRows([]);
@@ -155,12 +175,16 @@ export function ServiceQuoteImport({
       setYearsConfirmed(false);
       setDiscountConfirmed(false);
       setOpen(true);
+      announce(
+        `已识别 ${parsed.parts.length} 条明细，请在预览中核对后确认导入。`,
+      );
     } catch (error) {
-      if (mounted.current) setError(String(error));
+      if (mounted.current) reportError(error);
     } finally {
       uploading.current = false;
       if (mounted.current) {
         setBusy(false);
+        setProgress('');
         onBusy(false);
       }
     }
@@ -215,6 +239,7 @@ export function ServiceQuoteImport({
         type="file"
         ref={picker}
         accept=".xlsx"
+        disabled={busy}
         aria-label="Maintenance service quotation Excel"
         className="hidden"
         onChange={(event) => {
@@ -238,6 +263,11 @@ export function ServiceQuoteImport({
           金额；确认年数、实际年份、设备型号和 Node 数量后导入。采用 Customer
           实际报价。
         </Text>
+        {progress && (
+          <Text aria-live="polite" as="output" textRole="body-small">
+            {progress}
+          </Text>
+        )}
         {error && (
           <Text role="alert" as="p" tone="danger" textRole="body-small">
             {error}

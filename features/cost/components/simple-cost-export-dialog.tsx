@@ -14,47 +14,53 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import type {
-  getAvailableSimpleCostSheets,
-  SimpleCostSheetId,
-} from '@/features/cost/simple-export-sheets';
-
-type SheetOption = ReturnType<typeof getAvailableSimpleCostSheets>[number];
-
 /** Select workbook tabs locally; opening, checking or cancelling never changes project data. */
-export function SimpleCostExportDialog({
+export function SimpleCostExportDialog<SheetId extends string>({
   disabled,
   getSheets,
   onExport,
   requiredSheets = [],
+  defaultSheets,
   triggerLabel = 'Simple Export',
   title = 'Simple Cost Export',
   description = 'Choose worksheets / 选择导出页签。Cost Detail follows the current view; summaries include all five years.',
 }: {
   disabled: boolean;
-  getSheets: () => SheetOption[];
-  onExport: (sheets: readonly SimpleCostSheetId[]) => Promise<boolean>;
-  requiredSheets?: readonly SimpleCostSheetId[];
+  getSheets: () => { id: SheetId; label: string; description: string }[];
+  onExport: (sheets: readonly SheetId[]) => Promise<boolean>;
+  requiredSheets?: readonly SheetId[];
+  defaultSheets?: readonly SheetId[];
   triggerLabel?: string;
   title?: string;
   description?: string;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<SheetOption[]>([]);
-  const [selected, setSelected] = useState<SimpleCostSheetId[]>([]);
+  const [options, setOptions] = useState<
+    { id: SheetId; label: string; description: string }[]
+  >([]);
+  const [selected, setSelected] = useState<SheetId[]>([]);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
   const inFlight = useRef(false);
 
-  /** Start each export with all currently available tabs, including applicable Subcon tabs. */
+  /** Reopen with the configured defaults and mandatory sheets, filtered to current availability. */
   const changeOpen = (next: boolean) => {
     if (inFlight.current || (next && disabled)) return;
     if (next) {
       try {
         const available = getSheets();
         setOptions(available);
-        setSelected(available.map((sheet) => sheet.id));
+        setSelected(
+          available
+            .filter(
+              (sheet) =>
+                !defaultSheets ||
+                defaultSheets.includes(sheet.id) ||
+                requiredSheets.includes(sheet.id),
+            )
+            .map((sheet) => sheet.id),
+        );
         setError('');
       } catch (cause) {
         // Keep the dialog dismissible when a snapshot cannot be read; reopening retries discovery.
@@ -71,7 +77,7 @@ export function SimpleCostExportDialog({
   };
 
   /** Keep selection unique without changing workbook order or any calculation inputs. */
-  const toggleSheet = (sheetId: SimpleCostSheetId, checked: boolean) => {
+  const toggleSheet = (sheetId: SheetId, checked: boolean) => {
     if (inFlight.current || requiredSheets.includes(sheetId)) return;
     setSelected((current) =>
       checked

@@ -77,12 +77,7 @@ import { buildQuoteLines, validateQuoteLines } from './quote-lines';
 import { QuoteLinesEditor } from './quote-lines-editor';
 import { isRetiredQuoteAssumption } from './types';
 import { QuotePreviewDialog } from './quote-preview-dialog';
-import { downloadCombinedQuoteWorkbook } from './export-combined-workbook';
-import { SimpleCostExportDialog } from '@/features/cost/components/simple-cost-export-dialog';
-import {
-  getAvailableSimpleCostSheets,
-  type SimpleCostSheetId,
-} from '@/features/cost/simple-export-sheets';
+import { ReviewWorkbookExport } from './review-workbook-export';
 
 /** Creates stable local identities for newly recorded assumptions and quotation history. */
 const newId = (prefix: string) => `${prefix}-${globalThis.crypto.randomUUID()}`;
@@ -172,7 +167,6 @@ export function QuoteView({
   const [isExporting, setIsExporting] = useState(false);
   const [isApplyingRates, setIsApplyingRates] = useState(false);
   const applyingRates = useRef(false);
-  const combinedExportInFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -301,57 +295,6 @@ export function QuoteView({
       );
     }
   }
-  /** Export the internal calculation workbook without requiring a customer template or recording a customer issue. */
-  const exportCombined = async (
-    selectedSheets: readonly SimpleCostSheetId[],
-  ) => {
-    if (
-      combinedExportInFlight.current ||
-      isExporting ||
-      exportInProgress ||
-      applyingRates.current
-    )
-      return false;
-    const errors = [
-      ...costErrors,
-      ...validatePricingSettings(
-        pricing,
-        totalCost,
-        costAllocation,
-        costSnapshot,
-      ),
-      ...validateQuoteLines(lines, result.listPrice),
-    ];
-    if (decisionError || errors.length) {
-      announce(decisionError || `Combined export blocked: ${errors[0]}`);
-      return false;
-    }
-    combinedExportInFlight.current = true;
-    setIsExporting(true);
-    onExportStateChange(true);
-    try {
-      const exported = await downloadCombinedQuoteWorkbook({
-        costSnapshot,
-        pricing,
-        selectedSheets,
-        maintenance,
-        personnelLayout: personnelTableView.layout,
-      });
-      announce(
-        `Saved ${exported.fileName} to Cost folder / 已保存到 Cost 文件夹，不另行下载。`,
-      );
-      return true;
-    } catch (error) {
-      announce(
-        `Combined export failed: ${error instanceof Error ? error.message : 'Unknown error'} / 合并导出失败。`,
-      );
-      return false;
-    } finally {
-      combinedExportInFlight.current = false;
-      onExportStateChange(false);
-      if (mounted.current) setIsExporting(false);
-    }
-  };
   /** Explicit selection applies eligible defaults once, retaining all local changes. */
   const applyTemplate = (
     id: string,
@@ -632,26 +575,21 @@ export function QuoteView({
                 生成报价
               </Text>
             </Button>
-            <SimpleCostExportDialog
+            <ReviewWorkbookExport
               key={`${project.id}-${activeVersion}`}
-              triggerLabel="Quotation + Simple Cost"
-              title="Quotation + Simple Cost"
-              description="Cost Detail 使用当前成本版本已保存的 Cost Input 视图。Quotation Details 包含当前维保明细与含维保总价，Cost Statement 始终保留；导出不合并单元格，未选成本明细保留快照数值。"
-              requiredSheets={['Cost Statement']}
-              getSheets={() =>
-                getAvailableSimpleCostSheets(
-                  costSnapshot,
-                  personnelTableView.layout,
-                )
-              }
-              onExport={exportCombined}
+              costSnapshot={costSnapshot}
+              pricing={pricing}
+              quoteError={decisionError}
+              maintenance={maintenance}
+              personnelLayout={personnelTableView.layout}
+              onBusy={onExportStateChange}
+              announce={announce}
               disabled={
                 isExporting ||
                 isApplyingRates ||
                 exportInProgress ||
-                Boolean(decisionError) ||
                 costErrors.length > 0 ||
-                !result.valid
+                !personnelTableView.columnSettings.ready
               }
             />
           </div>

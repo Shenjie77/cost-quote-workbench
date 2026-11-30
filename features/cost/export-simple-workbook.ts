@@ -1172,7 +1172,7 @@ export const buildSimpleCostWorkbook = async (
     else addDetail(workbook, snapshot, cellReferences);
   }
   if (layout) addLegacySubcontractDetail(workbook, snapshot);
-  addSubcontractWorkbookSheets(workbook, snapshot);
+  addSubcontractWorkbookSheets(workbook, snapshot, true);
   addGroupCostSheet(workbook, snapshot);
   addBreakdown(
     workbook,

@@ -15,6 +15,7 @@ import {
 export function addSubcontractWorkbookSheets(
   workbook: import('exceljs').Workbook,
   snapshot: CostExportSnapshot,
+  includeEmptyDetail = false,
 ) {
   // Export assumptions even when the BOQ is empty so the captured pricing basis is reviewable.
   addSubcontractRateSheet(workbook, snapshot);
@@ -22,7 +23,7 @@ export function addSubcontractWorkbookSheets(
     snapshot.subcontractCost,
     getY1Year(snapshot.rateSettings),
   );
-  if (!details.length) return;
+  if (!details.length && !includeEmptyDetail) return;
   const years = getActualYears(snapshot.rateSettings);
   const sheet = workbook.addWorksheet('Subcon Detail');
   sheet.addRow([

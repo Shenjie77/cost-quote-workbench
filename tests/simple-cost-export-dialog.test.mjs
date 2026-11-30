@@ -75,6 +75,11 @@ const loader = registerHooks({
 });
 const { SimpleCostExportDialog } =
   await import('../features/cost/components/simple-cost-export-dialog.tsx');
+const { ReviewWorkbookExport } =
+  await import('../features/quote/review-workbook-export.tsx');
+const { getReviewExportSheets, DEFAULT_REVIEW_SHEETS, REQUIRED_REVIEW_SHEETS } =
+  await import('../features/quote/review-export-sheets.ts');
+const { initialPricingSettings } = await import('../features/quote/domain.ts');
 const { CostView } = await import('../features/cost/cost-view.tsx');
 const { Dialog, DialogTrigger, DialogContent } =
   await import('../components/ui/dialog.tsx');
@@ -385,6 +390,7 @@ test('CostView scopes picker lifetime to project and version while locked versio
     const Probe = () => {
       tree = CostView({
         project: { ...snapshot.project, id: projectId },
+        pricing: initialPricingSettings,
         lockedReason: `${state} cost is read-only`,
         activeVersion: code,
         versions: exists ? [{ code, state, costRows: snapshot.costRows }] : [],
@@ -411,7 +417,7 @@ test('CostView scopes picker lifetime to project and version while locked versio
       return null;
     };
     renderToStaticMarkup(React.createElement(Probe));
-    return walk(tree).find((node) => node.type === SimpleCostExportDialog);
+    return walk(tree).find((node) => node.type === ReviewWorkbookExport);
   };
   const confirmed = renderPicker('P1', 'V1', 'Confirmed');
   const suspended = renderPicker('P1', 'V2', 'Suspended');
@@ -421,7 +427,10 @@ test('CostView scopes picker lifetime to project and version while locked versio
   assert.notEqual(confirmed.key, suspended.key);
   assert.notEqual(suspended.key, otherProject.key);
   assert.ok(
-    confirmed.props.getSheets().some((sheet) => sheet.id === 'Cost Statement'),
+    getReviewExportSheets(
+      confirmed.props.costSnapshot,
+      confirmed.props.personnelLayout,
+    ).some((sheet) => sheet.id === 'Cost Statement'),
   );
   assert.equal(
     renderPicker('P1', 'missing', 'Confirmed', false).props.disabled,
@@ -483,4 +492,40 @@ test('combined picker keeps Cost Statement mandatory even after Clear or forced 
   exportButton(tree).props.onClick();
   await flush();
   assert.deepEqual(f.calls, [['Cost Statement']]);
+});
+
+test('review picker defaults to five requested sheets, keeps statement on clear, and resets on reopen', async () => {
+  const f = fixture();
+  f.props.getSheets = () => getReviewExportSheets(makeCostSnapshot());
+  f.props.defaultSheets = DEFAULT_REVIEW_SHEETS;
+  f.props.requiredSheets = REQUIRED_REVIEW_SHEETS;
+  let tree = f.open();
+  assert.deepEqual(checkedIds(tree), [
+    'Quote',
+    'HR Cost',
+    'Subcon Details',
+    'Summary BU',
+    'Summary Statement',
+  ]);
+  checkboxes(tree)
+    .find((node) => node.props['aria-label'] === 'Quote')
+    .props.onCheckedChange(false);
+  exportButton(f.render()).props.onClick();
+  await flush();
+  assert.deepEqual(f.calls[0], [
+    'Cost Detail',
+    'Subcon Detail',
+    'Summary BU',
+    'Cost Statement',
+  ]);
+  tree = f.open();
+  assert.ok(checkedIds(tree).includes('Quote'));
+  button(tree, 'Clear').props.onClick();
+  assert.deepEqual(checkedIds(f.render()), ['Summary Statement']);
+  assert.equal(
+    checkboxes(f.render()).find(
+      (node) => node.props['aria-label'] === 'Summary Statement',
+    ).props.disabled,
+    true,
+  );
 });

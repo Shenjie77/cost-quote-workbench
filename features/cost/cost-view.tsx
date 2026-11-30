@@ -5,7 +5,7 @@ import { SelectField } from '@/components/ui/select-field';
 /** Cost workspace composition: versions, inputs, summaries, comparison, and export. */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { AdditionalTravelTable } from '@/features/cost/components/additional-travel-table';
@@ -25,8 +25,9 @@ import { CostSummaryView } from '@/features/cost/cost-summary-view';
 import { VersionComparisonView } from '@/features/cost/version-comparison-view';
 import { buildCostExportSnapshot } from '@/features/cost/build-export-snapshot';
 import type { CostExportSnapshot } from '@/features/cost/contracts';
-import { useCostWorkbookExport } from '@/features/cost/use-cost-workbook-export';
-import { SimpleCostExportDialog } from '@/features/cost/components/simple-cost-export-dialog';
+import { ReviewWorkbookExport } from '@/features/quote/review-workbook-export';
+import type { PricingSettings } from '@/features/quote/domain';
+import type { MaintenanceWorkspace } from '@/features/maintenance/domain';
 import { usePersonnelTableView } from '@/features/cost/use-personnel-table-view';
 import {
   getY1Year,
@@ -51,6 +52,11 @@ import { formatSgd } from '@/lib/formatters';
 
 /** Compose the current version's cost inputs, summaries and export controls. */
 export function CostView({
+  pricing,
+  quoteError,
+  maintenance,
+  exportInProgress = false,
+  onExportStateChange,
   businessUnits = [],
   lockedReason = null,
   versionLockReasons = {},
@@ -89,6 +95,11 @@ export function CostView({
   projectContext,
   announce,
 }: {
+  pricing: PricingSettings;
+  quoteError?: string;
+  maintenance?: MaintenanceWorkspace;
+  exportInProgress?: boolean;
+  onExportStateChange?: (busy: boolean) => void;
   businessUnits?: BusinessUnitOption[];
   lockedReason?: string | null;
   versionLockReasons?: Record<string, string>;
@@ -256,29 +267,6 @@ export function CostView({
       ).totalWithRisk,
     );
   };
-  const {
-    isExporting,
-    getSimpleWorkbookSheets,
-    exportWorkbook,
-    exportSimpleWorkbook,
-  } = useCostWorkbookExport({
-    enabled: Boolean(version),
-    simpleLayoutReady: personnelTableView.columnSettings.ready,
-    createSimpleLayout: () => personnelTableView.layout,
-    announce,
-    createSnapshot: () =>
-      buildCostExportSnapshot({
-        activeVersion,
-        versionStatus: version?.state || 'Draft',
-        project,
-        rateSettings,
-        travelSettings,
-        resourceTypes,
-        rows,
-        manualCosts,
-        subcontractCost,
-      }),
-  });
 
   const renderCostTools = (viewControls?: React.ReactNode) => (
     <Surface
@@ -304,28 +292,31 @@ export function CostView({
             <Save />
             {isSavingConfiguration ? 'Saving…' : 'Save'}
           </Button>
-          <SimpleCostExportDialog
+          <ReviewWorkbookExport
             key={`${project.id}:${activeVersion}`}
+            costSnapshot={buildCostExportSnapshot({
+              activeVersion,
+              versionStatus: version?.state || 'Draft',
+              project,
+              rateSettings,
+              travelSettings,
+              resourceTypes,
+              rows,
+              manualCosts,
+              subcontractCost,
+            })}
+            pricing={pricing}
+            quoteError={quoteError}
+            maintenance={maintenance}
+            personnelLayout={personnelTableView.layout}
             disabled={
-              isExporting ||
+              exportInProgress ||
               !version ||
               !personnelTableView.columnSettings.ready
             }
-            getSheets={getSimpleWorkbookSheets}
-            onExport={exportSimpleWorkbook}
+            onBusy={onExportStateChange}
+            announce={announce}
           />
-          <Button
-            size="sm"
-
-            variant="outline"
-            onClick={exportWorkbook}
-            disabled={isExporting}
-            aria-label="Export Cost Workbook"
-            title="Export Cost Detail and summaries in one workbook"
-          >
-            <Download />
-            {isExporting ? 'Exporting…' : 'Full Export'}
-          </Button>
         </div>
         {viewControls}
       </div>

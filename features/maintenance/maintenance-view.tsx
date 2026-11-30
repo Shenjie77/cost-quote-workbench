@@ -92,6 +92,7 @@ export function MaintenanceView({
       mounted.current = false;
     };
   }, []);
+  const [importError, setImportError] = useState('');
   const [file, setFile] = useState<File | null>(null),
     [sheets, setSheets] = useState<string[]>([]),
     [sheet, setSheet] = useState(''),
@@ -424,8 +425,13 @@ export function MaintenanceView({
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
                         if (!f) return;
+                        e.target.value = '';
                         setBusy(true);
                         setPreview([]);
+                        setFile(null);
+                        setSheets([]);
+                        setSheet('');
+                        setImportError('');
                         try {
                           const info = await inspectCostWorkbook(
                             new Uint8Array(await f.arrayBuffer()),
@@ -434,12 +440,33 @@ export function MaintenanceView({
                           setSheets(info.sheets.map((s) => s.name));
                           setSheet(info.sheets[0]?.name || '');
                         } catch (error) {
-                          announce(String(error));
+                          const message =
+                            error instanceof Error
+                              ? error.message
+                              : String(error);
+                          setImportError(message);
+                          announce(message);
                         } finally {
                           setBusy(false);
                         }
                       }}
                     />
+                    {importError && (
+                      <Text
+                        role="alert"
+                        as="p"
+                        tone="danger"
+                        textRole="body-small"
+                      >
+                        {importError}
+                      </Text>
+                    )}
+                    {file && (
+                      <Text as="output" tone="muted" textRole="body-small">
+                        已读取 {file.name}，共 {sheets.length}{' '}
+                        个页签。请核对下方表头行及型号、数量列，再点击“预览”。
+                      </Text>
+                    )}
                     <div className="grid gap-3 md:grid-cols-5">
                       <Surface
                         as="label"

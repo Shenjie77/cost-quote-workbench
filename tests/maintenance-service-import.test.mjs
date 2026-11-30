@@ -510,3 +510,67 @@ test('a genuine equipment-code detail is retained when a separate cell says Tota
   assert.equal(preview.parts.length, 12);
   assert.equal(preview.parts[0].model, 'Total Router');
 });
+
+test('finds the full quote header after a cover mentioning Node Info and beyond row 30', async () => {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await fixture());
+  const expected = await inspectServiceQuote(await fixture(), 'baseline.xlsx');
+  book.worksheets[0].name = 'Cover';
+  const quote = book.addWorksheet('Quote');
+  for (let i = 0; i < 45; i++) quote.addRow(['Export instructions']);
+  book.worksheets[0].eachRow((row) => quote.addRow(row.values));
+  const cover = book.getWorksheet('Cover');
+  cover.spliceRows(1, cover.rowCount, ['Node Info'], [{ formula: 'TODAY()' }]);
+  // Unrelated formulas on the header/detail rows must not abort recognition.
+  quote.getCell('M46').value = { formula: 'TODAY()' };
+  quote.getCell('M50').value = { formula: 'TODAY()' };
+  const result = await inspectServiceQuote(
+    new Uint8Array(await book.xlsx.writeBuffer()),
+    'cover.xlsx',
+  );
+  assert.equal(result.sheet, 'Quote');
+  assert.equal(result.parts.length, expected.parts.length);
+  assert.deepEqual(
+    serviceQuoteGroups(result.parts).map(({ rows: _rows, ...group }) => group),
+    serviceQuoteGroups(expected.parts).map(
+      ({ rows: _rows, ...group }) => group,
+    ),
+  );
+});
+
+test('recognizes normalized full-width SGD headers and Qty without accepting another currency', async () => {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await fixture());
+  const sheet = book.worksheets[0];
+  sheet.getCell('D1').value = 'Qty';
+  sheet.getCell('E1').value = 'ＬＰＢ Unit Price（ＳＧＤ）';
+  sheet.getCell('F1').value = 'Total LPB Price (SGD)';
+  sheet.getCell('G1').value = 'Total Customer Price (SGD)';
+  const result = await inspectServiceQuote(
+    new Uint8Array(await book.xlsx.writeBuffer()),
+    'labels.xlsx',
+  );
+  assert.equal(result.parts.length, 12);
+  assert.ok(result.parts.every((part) => !part.issue));
+  sheet.getCell('E1').value = 'LPB Unit Price (USD)';
+  await assert.rejects(
+    inspectServiceQuote(
+      new Uint8Array(await book.xlsx.writeBuffer()),
+      'usd.xlsx',
+    ),
+    /缺少报价列/,
+  );
+});
+
+test('uncached formula in an imported price is still blocked rather than treated as zero', async () => {
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(await fixture());
+  book.worksheets[0].getCell('F5').value = { formula: 'D5*E5' };
+  await assert.rejects(
+    inspectServiceQuote(
+      new Uint8Array(await book.xlsx.writeBuffer()),
+      'formula.xlsx',
+    ),
+    /公式无缓存/,
+  );
+});

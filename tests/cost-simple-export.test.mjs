@@ -56,6 +56,7 @@ test('simple export serializes visible business tables and Cost Input columns', 
       .map((sheet) => sheet.name),
     [
       'Cost Detail',
+      'Subcon Detail',
       'Summary Group',
       'Summary Scope',
       'Summary BU',
@@ -477,7 +478,7 @@ test('available report options match actual workbook order for default, legacy, 
     getAvailableSimpleCostSheets(ratesOnly)
       .filter((sheet) => sheet.id.startsWith('Subcon'))
       .map((sheet) => sheet.id),
-    ['Subcon Rates'],
+    ['Subcon Rates', 'Subcon Detail'],
   );
   assert.deepEqual(
     getAvailableSimpleCostSheets(complete, personnelLayout()).map(
@@ -548,7 +549,7 @@ test('empty or unavailable selections fail clearly without silently producing an
     buildSimpleCostWorkbookBytes(snapshot, undefined, []),
     /Select at least one sheet/,
   );
-  for (const unavailable of ['Subcon Detail', 'Legacy Subcon', 'Missing']) {
+  for (const unavailable of ['Subcon Site Types', 'Legacy Subcon', 'Missing']) {
     await assert.rejects(
       buildSimpleCostWorkbookBytes(snapshot, undefined, [
         'Summary BU',

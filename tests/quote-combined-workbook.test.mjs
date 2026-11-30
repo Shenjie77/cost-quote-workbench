@@ -538,3 +538,65 @@ test('internal review workbook retains per-line pricing rationale', async () => 
   assert.equal(sheet.getCell('N9').value, source.pricing.lineRemarks.gp);
   assert.equal(sheet.getCell('N10').value, source.pricing.lineRemarks.fixed);
 });
+
+test('same review generator can omit Quote while keeping statement and validating costs', async () => {
+  const input = combinedFixture();
+  input.pricing.targetGrossMargin = 100;
+  input.pricing.manualLines = [];
+  input.pricing.lineMode = 'single';
+  const original = structuredClone(input);
+  const workbook = await buildCombinedQuoteWorkbook({
+    ...input,
+    includeQuote: false,
+    selectedSheets: ['Cost Detail', 'Subcon Detail', 'Summary BU'],
+  });
+  assert.deepEqual(
+    workbook.worksheets
+      .filter((sheet) => sheet.state !== 'hidden')
+      .map((sheet) => sheet.name),
+    ['Cost Detail', 'Subcon Detail', 'Summary BU', 'Cost Statement'],
+  );
+  assert.equal(workbook.getWorksheet('Quotation Details'), undefined);
+  assert.equal(workbook.getWorksheet('Pricing Calculations'), undefined);
+  assert.deepEqual(input, original);
+  await assert.rejects(
+    buildCombinedQuoteWorkbook({ ...input, includeQuote: true }),
+    /margin|GP|100|pricing/i,
+  );
+  input.costSnapshot.costRows[0].reTypeId = 'missing-resource';
+  await assert.rejects(
+    buildCombinedQuoteWorkbook({ ...input, includeQuote: false }),
+    /validation error/,
+  );
+});
+
+test('default review selection roundtrips five visible worksheets with no omitted-sheet references', async () => {
+  const { DEFAULT_REVIEW_SHEETS } =
+    await import('../features/quote/review-export-sheets.ts');
+  const bytes = await buildCombinedQuoteWorkbookBytes({
+    ...combinedFixture(),
+    selectedSheets: DEFAULT_REVIEW_SHEETS.filter(
+      (id) => id !== 'Quotation Details',
+    ),
+  });
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(bytes);
+  assert.deepEqual(
+    book.worksheets
+      .filter((sheet) => sheet.state !== 'hidden')
+      .map((sheet) => sheet.name),
+    DEFAULT_REVIEW_SHEETS,
+  );
+  const names = new Set(book.worksheets.map((sheet) => sheet.name));
+  for (const sheet of book.worksheets)
+    sheet.eachRow((row) =>
+      row.eachCell((cell) => {
+        if (cell.formula)
+          for (const match of cell.formula.matchAll(/'([^']+)'!/g))
+            assert.ok(
+              names.has(match[1]),
+              `Missing ${match[1]} in ${sheet.name}!${cell.address}`,
+            );
+      }),
+    );
+});

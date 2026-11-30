@@ -2336,6 +2336,18 @@ function ProjectSessionApp({
     persistenceStatus.phase,
     persistenceStatus.message,
   );
+  const quoteDecisionError = (() => {
+    if (workflowMode === 'project') return '';
+    try {
+      assertQuoteDecision(
+        workspace.ssr,
+        synchronizedVersions.find((v) => v.code === activeVersion)!,
+      );
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  })();
   let content: ReactNode;
   if (activeView === 'overview')
     content = (
@@ -2390,6 +2402,14 @@ function ProjectSessionApp({
     content = (
       <CostView
         businessUnits={costBusinessUnits}
+        quoteError={quoteDecisionError}
+        pricing={pricing}
+        maintenance={maintenanceBoq}
+        exportInProgress={quoteExporting}
+        onExportStateChange={(exporting) => {
+          quoteExportingRef.current = exporting;
+          setQuoteExporting(exporting);
+        }}
         projectContext={projectContext}
         onSave={() =>
           isReady && !switchingRef.current && !versionTransitionRef.current
@@ -2612,18 +2632,7 @@ function ProjectSessionApp({
             ?.state || 'Draft'
         }
         totalCost={activeMetrics.totalCost}
-        decisionError={(() => {
-          if (workflowMode === 'project') return '';
-          try {
-            assertQuoteDecision(
-              workspace.ssr,
-              synchronizedVersions.find((v) => v.code === activeVersion)!,
-            );
-            return '';
-          } catch (e) {
-            return e instanceof Error ? e.message : String(e);
-          }
-        })()}
+        decisionError={quoteDecisionError}
         costErrors={validateCostExportSnapshot(
           buildCostExportSnapshot({
             activeVersion,
