@@ -1,3 +1,7 @@
+import {
+  writeProtectedWorkbook,
+  DEFAULT_EXPORT_PASSWORD,
+} from '../../lib/protected-workbook.ts';
 import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import { excelMoneyFormula as money } from '../../lib/excel-money.ts';
 import type { MaintenanceWorkspace } from '../maintenance/domain.ts';
@@ -29,6 +33,7 @@ export type CombinedQuoteWorkbookInput = {
   costSnapshot: CostExportSnapshot;
   pricing: PricingSettings;
   includeQuote?: boolean;
+  protectionPassword?: string;
   maintenance?: MaintenanceWorkspace;
   selectedSheets?: readonly SimpleCostSheetId[];
   personnelLayout?: PersonnelTableLayout;
@@ -535,12 +540,10 @@ export async function buildCombinedQuoteWorkbook(
 export async function buildCombinedQuoteWorkbookBytes(
   input: CombinedQuoteWorkbookInput,
 ) {
+  const password = input.protectionPassword ?? DEFAULT_EXPORT_PASSWORD;
   const workbook = await buildCombinedQuoteWorkbook(input);
   applyWorkbookDisplay(workbook);
-  const buffer = await workbook.xlsx.writeBuffer();
-  return buffer instanceof ArrayBuffer
-    ? new Uint8Array(buffer)
-    : Uint8Array.from(buffer as unknown as ArrayLike<number>);
+  return writeProtectedWorkbook(workbook, password);
 }
 
 /** Archive as an internal cost file only; do not create a customer quotation history record. */

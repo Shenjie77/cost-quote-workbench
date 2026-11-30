@@ -1,3 +1,4 @@
+import { loadExcelWorkbook } from '../../lib/load-excel-workbook.ts';
 /** Workbook inspection and all-or-nothing TD/PM import with source provenance. */
 import { contentKey } from '../cpq/domain.ts';
 import { validDate } from '../ssr/domain.ts';
@@ -50,10 +51,7 @@ export async function workbookHash(bytes: Uint8Array) {
 async function load(bytes: Uint8Array) {
   if (bytes.byteLength > 20 * 1024 * 1024)
     throw new TypeError('Workbook exceeds 20 MB');
-  const ExcelJS = (await import('exceljs')).default;
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(bytes as never);
-  return workbook;
+  return loadExcelWorkbook(bytes);
 }
 export function importCellValue(value: unknown): string | number {
   if (value === null || value === undefined) return '';

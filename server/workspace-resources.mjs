@@ -1,3 +1,4 @@
+import { restoreVersionQuoteDraft } from '../features/quote/version-draft.ts';
 /** Narrow, revision-safe business resources. Full project JSON stays in-process. */
 import {
   emptyCpq,
@@ -998,6 +999,8 @@ export function syncVersion(workspace, code) {
   const versionSnapshot = workspace.costVersions.find(
     (versionSnapshot) => versionSnapshot.code === code,
   );
+  if (code === workspace.activeVersion && workspace.quoteVersionDrafts?.[code])
+    Object.assign(workspace, restoreVersionQuoteDraft(workspace, code));
   versionSnapshot.costRows = recalculateCostRows(
     versionSnapshot.costRows,
     versionSnapshot.resourceTypes,
@@ -1157,6 +1160,13 @@ export function createCostDraft(repository, id, options, revision) {
   if (master) version.masterDataRevision = master.revision;
   else if (source.masterDataRevision)
     version.masterDataRevision = source.masterDataRevision;
+  workspace.quoteVersionDrafts = {
+    ...workspace.quoteVersionDrafts,
+    [version.code]: restoreVersionQuoteDraft(
+      workspace,
+      source?.code ?? workspace.activeVersion,
+    ),
+  };
   workspace.costVersions.push(version);
   workspace.activeVersion = version.code;
   syncVersion(workspace, version.code);

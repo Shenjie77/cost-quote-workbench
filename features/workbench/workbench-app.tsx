@@ -1,4 +1,8 @@
 'use client';
+import {
+  captureVersionQuoteDraft,
+  restoreVersionQuoteDraft,
+} from '../quote/version-draft';
 
 import { LanguageSwitch, useWorkbenchLanguage } from './workbench-language';
 import { ProjectFilesPage } from '../projects/project-files-page';
@@ -544,6 +548,9 @@ function ProjectSessionApp({
       manualCosts: initialManualCostInputs,
     }),
   ]);
+  const [quoteVersionDrafts, setQuoteVersionDrafts] = useState<
+    NonNullable<WorkbenchWorkspace['quoteVersionDrafts']>
+  >({});
   const [pricing, setPricing] = useState<PricingSettings>(
     initialPricingSettings,
   );
@@ -667,6 +674,7 @@ function ProjectSessionApp({
     setTravelRows(workspace.travelRows);
     setTravelUplift(workspace.travelUplift);
     setManualCosts(workspace.manualCosts);
+    setQuoteVersionDrafts(workspace.quoteVersionDrafts ?? {});
     setPricing(
       migrateQuoteSections(
         workspace.pricing || initialPricingSettings,
@@ -769,6 +777,14 @@ function ProjectSessionApp({
       travelRows,
       travelUplift,
       manualCosts,
+      quoteVersionDrafts: {
+        ...quoteVersionDrafts,
+        [activeVersion]: captureVersionQuoteDraft({
+          pricing,
+          selectedQuoteTemplateId,
+          quoteAssumptions,
+        }),
+      },
       pricing,
       assumptionLibrary,
       quoteTemplates,
@@ -789,6 +805,7 @@ function ProjectSessionApp({
       },
     }),
     [
+      quoteVersionDrafts,
       masterDataRevisions,
       deletedCostVersions,
       workflowEngineVersion,
@@ -1457,6 +1474,14 @@ function ProjectSessionApp({
           ...current,
         }));
         setVersionSnapshots(synchronizedVersions);
+        setQuoteVersionDrafts(workspace.quoteVersionDrafts ?? {});
+        const quote = restoreVersionQuoteDraft(
+          { ...workspace, costVersions: synchronizedVersions },
+          code,
+        );
+        setPricing(quote.pricing);
+        setSelectedQuoteTemplateId(quote.selectedQuoteTemplateId);
+        setQuoteAssumptions(quote.quoteAssumptions);
         setActiveVersion(code);
         setVersionResourceTypes(
           structuredClone(target.resourceTypes || resourceTypes),
@@ -1530,6 +1555,10 @@ function ProjectSessionApp({
         return {
           ...fresh,
           activeVersion: nextCode,
+          quoteVersionDrafts: {
+            ...fresh.quoteVersionDrafts,
+            [nextCode]: restoreVersionQuoteDraft(fresh, source.code),
+          },
           costVersions: [...fresh.costVersions, nextVersion],
           costRows: nextVersion.costRows,
           subcontractCost: nextVersion.subcontractCost,

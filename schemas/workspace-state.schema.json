@@ -23,6 +23,23 @@
     "manualCosts"
   ],
   "properties": {
+    "quoteVersionDrafts": {
+      "type": "object",
+      "maxProperties": 10000,
+      "propertyNames": { "pattern": "^V[1-9][0-9]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pricing", "selectedQuoteTemplateId", "quoteAssumptions"],
+        "properties": {
+          "pricing": { "$ref": "#/properties/pricing" },
+          "selectedQuoteTemplateId": {
+            "$ref": "#/properties/selectedQuoteTemplateId"
+          },
+          "quoteAssumptions": { "$ref": "#/properties/quoteAssumptions" }
+        }
+      }
+    },
     "projectTags": {
       "type": "array",
       "maxItems": 30,

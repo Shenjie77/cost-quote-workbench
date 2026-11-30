@@ -1,3 +1,4 @@
+import { loadExcelWorkbook } from '../../lib/load-excel-workbook.ts';
 import { applyWorkbookDisplay } from '../../lib/excel-display.ts';
 import type { MaintenanceVersion } from './versions.ts';
 import { calculateComponentMaintenance } from './component-pricing.ts';
@@ -250,9 +251,7 @@ export async function importBoq(
     )
   )
     throw new TypeError('Invalid BOQ column mapping');
-  const ExcelJS = (await import('exceljs')).default,
-    wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(bytes as never);
+  const wb = await loadExcelWorkbook(bytes);
   const sheet = wb.getWorksheet(mapping.sheet);
   if (!sheet || sheet.rowCount > 20000)
     throw new TypeError('请选择有效工作表（最多20,000行）');

@@ -1,5 +1,6 @@
 'use client';
 
+import { loadExportDefaults, saveExportDefaults } from './export-preferences';
 import { useRef } from 'react';
 import { SimpleCostExportDialog } from '@/features/cost/components/simple-cost-export-dialog';
 import type { SimpleCostSheetId } from '@/features/cost/simple-export-sheets';
@@ -31,7 +32,10 @@ export function ReviewWorkbookExport({
   announce: (message: string) => void;
 }) {
   const inFlight = useRef(false);
-  const exportSheets = async (sheets: readonly ReviewSheetId[]) => {
+  const exportSheets = async (
+    sheets: readonly ReviewSheetId[],
+    settings: { password: string },
+  ) => {
     if (disabled || inFlight.current) return false;
     if (sheets.includes('Quotation Details') && quoteError)
       throw new Error(quoteError);
@@ -40,6 +44,7 @@ export function ReviewWorkbookExport({
     try {
       const exported = await downloadCombinedQuoteWorkbook({
         costSnapshot,
+        protectionPassword: settings.password,
         pricing,
         maintenance,
         personnelLayout,
@@ -70,6 +75,16 @@ export function ReviewWorkbookExport({
       description="选择导出页签；取消 Quote 即可仅导出成本。Summary Statement 必选。HR Cost 沿用当前版本的表格视图，其余汇总包含所有年度。"
       requiredSheets={REQUIRED_REVIEW_SHEETS}
       defaultSheets={DEFAULT_REVIEW_SHEETS}
+      loadDefaults={() => {
+        try {
+          return loadExportDefaults(window.localStorage);
+        } catch {
+          return loadExportDefaults({ getItem: () => null });
+        }
+      }}
+      onSaveDefaults={(settings) =>
+        saveExportDefaults(window.localStorage, settings)
+      }
       getSheets={() => getReviewExportSheets(costSnapshot, personnelLayout)}
       onExport={exportSheets}
     />

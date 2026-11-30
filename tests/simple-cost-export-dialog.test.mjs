@@ -529,3 +529,42 @@ test('review picker defaults to five requested sheets, keeps statement on clear,
     true,
   );
 });
+
+test('Save defaults persists selected sheets and password without exporting; cancel does not persist later edits', async () => {
+  const { Input } = await import('../components/ui/input.tsx');
+  const f = fixture();
+  let stored = {
+    sheets: ['Cost Detail', 'Summary BU', 'Cost Statement'],
+    password: '123456!',
+  };
+  f.props.loadDefaults = () => structuredClone(stored);
+  f.props.onSaveDefaults = (value) => {
+    stored = structuredClone(value);
+  };
+  f.props.requiredSheets = ['Cost Statement'];
+  let tree = f.open();
+  assert.equal(
+    walk(tree).find((node) => node.type === Input).props.value,
+    '123456!',
+  );
+  checkboxes(tree)
+    .find((node) => node.props['aria-label'] === 'Summary BU')
+    .props.onCheckedChange(false);
+  walk(tree)
+    .find((node) => node.type === Input)
+    .props.onChange({ target: { value: 'Changed42!' } });
+  button(f.render(), 'Save defaults / 保存默认').props.onClick();
+  assert.deepEqual(stored, {
+    sheets: ['Cost Detail', 'Cost Statement'],
+    password: 'Changed42!',
+  });
+  assert.deepEqual(f.calls, []);
+  button(f.render(), 'Select all').props.onClick();
+  button(f.render(), 'Cancel').props.onClick();
+  tree = f.open();
+  assert.deepEqual(checkedIds(tree), ['Cost Detail', 'Cost Statement']);
+  assert.equal(
+    walk(tree).find((node) => node.type === Input).props.value,
+    'Changed42!',
+  );
+});

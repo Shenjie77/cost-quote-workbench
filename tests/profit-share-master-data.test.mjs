@@ -225,6 +225,7 @@ test('explicit profit-share adoption respects project CAS and preserves confirme
     expected.pricing.profitShareRates = [rate()];
     expected.pricing.profitShareMasterDataRevision = 2;
     expected.masterDataRevisions['profit-share'] = 2;
+    expected.quoteVersionDrafts.V1.pricing = structuredClone(expected.pricing);
     assert.deepEqual(after.workspace, expected);
     const settings = readResource(repo, 'P-CONFIRMED', 'quote', {
       section: 'settings',

@@ -1,3 +1,4 @@
+import { restoreVersionQuoteDraft } from '../quote/version-draft.ts';
 /** Suspended drafts can leave the working list without losing their provenance. */
 import type { WorkbenchWorkspace } from '../workbench/workspace-types.ts';
 import type { CostVersionSnapshot } from './domain.ts';
@@ -75,6 +76,7 @@ export function deleteSuspendedCostVersion(
   );
   if (w.activeVersion === code) {
     w.activeVersion = highest.code;
+    Object.assign(w, restoreVersionQuoteDraft(w, highest.code));
     for (const field of [
       'costRows',
       'subcontractCost',

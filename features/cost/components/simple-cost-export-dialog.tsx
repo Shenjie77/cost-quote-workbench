@@ -2,6 +2,8 @@
 
 import { Text, Surface } from '@/components/ui/presentation';
 import { useId, useRef, useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { validateExportPassword } from '@/lib/protected-workbook';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,13 +23,20 @@ export function SimpleCostExportDialog<SheetId extends string>({
   onExport,
   requiredSheets = [],
   defaultSheets,
+  loadDefaults,
+  onSaveDefaults,
   triggerLabel = 'Simple Export',
   title = 'Simple Cost Export',
   description = 'Choose worksheets / 选择导出页签。Cost Detail follows the current view; summaries include all five years.',
 }: {
   disabled: boolean;
   getSheets: () => { id: SheetId; label: string; description: string }[];
-  onExport: (sheets: readonly SheetId[]) => Promise<boolean>;
+  onExport: (
+    sheets: readonly SheetId[],
+    settings: { password: string },
+  ) => Promise<boolean>;
+  loadDefaults?: () => { sheets: readonly SheetId[]; password: string };
+  onSaveDefaults?: (settings: { sheets: SheetId[]; password: string }) => void;
   requiredSheets?: readonly SheetId[];
   defaultSheets?: readonly SheetId[];
   triggerLabel?: string;
@@ -42,6 +51,8 @@ export function SimpleCostExportDialog<SheetId extends string>({
   const [selected, setSelected] = useState<SheetId[]>([]);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
+  const [password, setPassword] = useState('');
+  const [notice, setNotice] = useState('');
   const inFlight = useRef(false);
 
   /** Reopen with the configured defaults and mandatory sheets, filtered to current availability. */
@@ -50,13 +61,17 @@ export function SimpleCostExportDialog<SheetId extends string>({
     if (next) {
       try {
         const available = getSheets();
+        const defaults = loadDefaults?.();
+        const preferred = defaults?.sheets ?? defaultSheets;
+        setPassword(defaults?.password ?? '');
+        setNotice('');
         setOptions(available);
         setSelected(
           available
             .filter(
               (sheet) =>
-                !defaultSheets ||
-                defaultSheets.includes(sheet.id) ||
+                !preferred ||
+                preferred.includes(sheet.id) ||
                 requiredSheets.includes(sheet.id),
             )
             .map((sheet) => sheet.id),
@@ -94,7 +109,8 @@ export function SimpleCostExportDialog<SheetId extends string>({
     setExporting(true);
     setError('');
     try {
-      if (await onExport([...selected])) setOpen(false);
+      if (loadDefaults) validateExportPassword(password);
+      if (await onExport([...selected], { password })) setOpen(false);
       else
         setError(
           'Export failed. Check the cost data and try again. / 导出失败，请检查成本数据后重试。',
@@ -217,7 +233,54 @@ export function SimpleCostExportDialog<SheetId extends string>({
             {error}
           </Text>
         )}
+        {loadDefaults && (
+          <Surface as="label" variant="field">
+            <Text as="span" textRole="body-small">
+              Hidden sheet password / 隐藏页签密码
+            </Text>
+            <Input
+              type="text"
+              aria-label="Hidden sheet password"
+              value={password}
+              disabled={exporting}
+              maxLength={255}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setNotice('');
+              }}
+            />
+            <Text as="span" textRole="body-small" tone="muted">
+              用于保护工作簿结构和隐藏页签，不加密文件。保存默认仅适用于此浏览器。
+            </Text>
+          </Surface>
+        )}
+        {notice && (
+          <Text as="output" textRole="body-small">
+            {notice}
+          </Text>
+        )}
         <DialogFooter className="shrink-0">
+          {onSaveDefaults && (
+            <Button
+              variant="outline"
+              disabled={exporting || !selected.length}
+              onClick={() => {
+                try {
+                  onSaveDefaults({ sheets: [...selected], password });
+                  setError('');
+                  setNotice('Defaults saved / 默认设置已保存');
+                } catch (cause) {
+                  setError(
+                    cause instanceof Error ? cause.message : '无法保存默认设置',
+                  );
+                }
+              }}
+            >
+              Save defaults / 保存默认
+            </Button>
+          )}
           <Button
             variant="outline"
             disabled={exporting}

@@ -1,3 +1,4 @@
+import { loadExcelWorkbook } from '../../lib/load-excel-workbook.ts';
 import { formatMoney } from '../../lib/money.ts';
 /** Read hierarchical service exports without treating component quantities as equipment counts. */
 import { importCellValue, workbookHash } from '../cost/import-workbook.ts';
@@ -110,9 +111,7 @@ export async function inspectServiceQuote(
 ): Promise<ServiceQuotePreview> {
   if (bytes.byteLength > 20 * 1024 * 1024)
     throw new Error('Excel 文件不能超过 20 MB');
-  const ExcelJS = (await import('exceljs')).default,
-    book = new ExcelJS.Workbook();
-  await book.xlsx.load(bytes as never);
+  const book = await loadExcelWorkbook(bytes);
   // A cover/instruction sheet can mention Node Info without being a quote table.
   // Examine complete headers, not the first matching cell; unrelated formulas are not data.
   const required = [

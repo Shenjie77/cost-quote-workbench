@@ -1,3 +1,4 @@
+import { synchronizeVersionQuoteDrafts } from '../features/quote/version-draft.ts';
 import { validateLineGroups } from '../features/quote/quotation-groups.ts';
 /**
  * Workspace compatibility and integrity boundary. Pure document migrations and
@@ -356,7 +357,7 @@ export const migrateWorkspaceDocument = (
     document = migrateWorkflowEngine(document);
     changed = true;
   }
-  return changed ? document : workspace;
+  return synchronizeVersionQuoteDrafts(changed ? document : workspace);
 };
 
 /** Rejects malformed payloads before they can become the local source of truth. */

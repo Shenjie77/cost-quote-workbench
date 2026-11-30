@@ -507,6 +507,20 @@ export const openWorkspaceRepository = (databasePath) => {
           );
         }
         const previous = current ? JSON.parse(current.payload_json) : null;
+        // Older clients omit the new map: retain inactive quotations instead of replacing them
+        // with the active editor during compatibility migration.
+        if (!internal.workflowMutation && previous?.quoteVersionDrafts) {
+          document.quoteVersionDrafts = { ...document.quoteVersionDrafts };
+          for (const [code, draft] of Object.entries(
+            previous.quoteVersionDrafts,
+          )) {
+            if (
+              code !== document.activeVersion &&
+              !Object.hasOwn(workspace.quoteVersionDrafts ?? {}, code)
+            )
+              document.quoteVersionDrafts[code] = structuredClone(draft);
+          }
+        }
         // Cleanup tombstones are irreversible and must refer to drafts actually removed by this save.
         const beforeMaintenance = previous?.maintenanceBoq;
         const afterMaintenance = document.maintenanceBoq;
