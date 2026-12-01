@@ -6,7 +6,9 @@ import { TaskTabs } from '@/components/workbench/task-tabs';
 import { Surface, Text } from '@/components/ui/presentation';
 import { formatMoney } from '@/lib/money';
 /** Human-selected catalog mapping, deterministic allocation and local archive. */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { buildCpqBuPricing, resolveCpqBuTarget } from './bu-pricing';
+import type { ProfitShareRate } from '../quote/profit-share';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -35,7 +37,9 @@ import { downloadCpqArchive } from './export-workbook';
 const money = formatMoney;
 export function CpqView({
   projectId,
-  value,
+  value: savedValue,
+  buRates = [],
+  onOpenBuRates,
   onChange,
   baseline,
   totalCost,
@@ -48,6 +52,8 @@ export function CpqView({
 }: {
   projectId: string;
   value: CpqWorkspace;
+  buRates?: ProfitShareRate[];
+  onOpenBuRates?: () => void;
   onChange: (next: CpqWorkspace) => void;
   baseline: CostVersionSnapshot;
   totalCost: number;
@@ -63,7 +69,22 @@ export function CpqView({
   const [confirmer, setConfirmer] = useState('SSR');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const draft = value.draft;
+  const buSections = useMemo(
+    () => buildCpqBuPricing(baseline, buRates),
+    [baseline, buRates],
+  );
+  const resolved = resolveCpqBuTarget(savedValue.draft, baseline, buSections);
+  const draft = resolved.draft;
+  const value = { ...savedValue, draft };
+  useEffect(() => {
+    if (resolved.error) return;
+    if (
+      draft.targetCost !== savedValue.draft.targetCost ||
+      draft.targetBasis !== savedValue.draft.targetBasis ||
+      draft.costVersion !== savedValue.draft.costVersion
+    )
+      onChange({ ...savedValue, draft });
+  }, [draft, savedValue, onChange, resolved.error]);
   const update = (patch: Partial<typeof draft>) =>
     onChange({ ...value, draft: { ...draft, ...patch } });
   const run = (action: () => void) => {
@@ -75,8 +96,8 @@ export function CpqView({
     }
   };
   const candidates = useMemo(
-    () => matchCatalog(value.catalog, draft.brief),
-    [value.catalog, draft.brief],
+    () => matchCatalog(savedValue.catalog, savedValue.draft.brief),
+    [savedValue.catalog, savedValue.draft.brief],
   );
   const display = showAll
     ? value.catalog
@@ -135,6 +156,107 @@ export function CpqView({
         <Button variant="outline" onClick={() => setShowCatalog(!showCatalog)}>
           Catalog / 条目目录 ({value.catalog.length})
         </Button>
+      </Surface>
+      <Surface as="section" variant="panel">
+        <Surface variant="toolbar" className="justify-between">
+          <div>
+            <Text as="h2">BU quotation / BU 报价 · {baseline.code}</Text>
+            <Text as="p" tone="muted" textRole="body-small">
+              BU Summary cost ÷ CPQ cost percentage / BU 汇总成本 ÷ CPQ
+              成本占比。 Select a BU to use its quote as the calculation target
+              / 选择 BU 报价作为配置计算目标，成本与比例变更时自动更新。
+            </Text>
+          </div>
+          {onOpenBuRates && (
+            <Button variant="outline" size="sm" onClick={onOpenBuRates}>
+              BU rates / BU 占比设置
+            </Button>
+          )}
+        </Surface>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>BU / 成本项</TableHead>
+              <TableHead variant="numeric">
+                BU Summary Cost / 汇总成本
+              </TableHead>
+              <TableHead variant="numeric">CPQ Cost (%) / 成本占比</TableHead>
+              <TableHead variant="numeric">CPQ Quote / 报价</TableHead>
+              <TableHead>Action / 操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          {buSections.map((section) => (
+            <TableBody key={section.key}>
+              <TableRow tone="subtotal">
+                <TableCell colSpan={5}>{section.label}</TableCell>
+              </TableRow>
+              {section.items.map((item) => {
+                const selected =
+                  draft.buPricingSource?.category === section.category &&
+                  draft.buPricingSource?.bu === item.key;
+                return (
+                  <TableRow key={item.key}>
+                    <TableCell>{item.label}</TableCell>
+                    <TableCell variant="numeric">{money(item.cost)}</TableCell>
+                    <TableCell variant="numeric">
+                      {item.cpqCostPercent === null
+                        ? '—'
+                        : `${item.cpqCostPercent}%`}
+                    </TableCell>
+                    <TableCell variant="numeric">
+                      {item.quote === null ? '—' : money(item.quote)}
+                    </TableCell>
+                    <TableCell>
+                      {item.unallocated ? (
+                        <Text tone="muted" textRole="body-small">
+                          Unallocated / 未分配 BU
+                        </Text>
+                      ) : (
+                        <Button
+                          variant={selected ? 'default' : 'outline'}
+                          size="sm"
+                          disabled={item.quote === null}
+                          onClick={() =>
+                            update({
+                              buPricingSource: {
+                                category: section.category,
+                                bu: item.key,
+                              },
+                            })
+                          }
+                        >
+                          {selected
+                            ? 'Following / 已引用'
+                            : item.quote === null
+                              ? 'Set rate / 待设置占比'
+                              : 'Use quote / 引用报价'}
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          ))}
+          {!buSections.length && (
+            <TableBody>
+              <TableRow>
+                <TableCell colSpan={5}>
+                  No BU Summary costs / 暂无 BU 汇总成本
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          )}
+        </Table>
+        <Surface variant="footer" textRole="body-small" tone="muted">
+          Unallocated statement costs remain separate, as in BU Summary /
+          未分配到 BU 的报表费用保持单列，与 BU 汇总一致。
+        </Surface>
+        {resolved.error && (
+          <Surface role="alert" variant="notice" tone="danger">
+            {resolved.error}
+          </Surface>
+        )}
       </Surface>
       {showCatalog && (
         <Surface as="section" variant="panel" padded className="space-y-3">
@@ -468,7 +590,7 @@ export function CpqView({
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Button
                     className="max-w-full whitespace-normal"
-                    disabled={!confirmed || busy}
+                    disabled={!confirmed || busy || !!resolved.error}
                     onClick={() =>
                       run(() => {
                         const result = solveCpq(value, baseline);
@@ -481,7 +603,9 @@ export function CpqView({
                   {draft.result && (
                     <Button
                       className="max-w-full whitespace-normal"
-                      disabled={!fresh || !draft.result.acceptable}
+                      disabled={
+                        !fresh || !draft.result.acceptable || !!resolved.error
+                      }
                       onClick={() =>
                         run(() => {
                           onChange(archiveCpq(value, baseline, proposalNumber));
@@ -526,6 +650,7 @@ export function CpqView({
                         update({
                           costVersion: baseline.code,
                           targetCost: totalCost,
+                          buPricingSource: undefined,
                           targetBasis: `整合成本 ${baseline.code}`,
                         })
                       }
@@ -539,12 +664,13 @@ export function CpqView({
                     textRole="body-small"
                     className="block"
                   >
-                    Target cost / 目标成本
+                    Target amount / 目标金额
                     <Input
                       money
                       type="number"
                       step="0.01"
                       min="0"
+                      readOnly={!!draft.buPricingSource}
                       value={draft.targetCost}
                       onChange={(e) =>
                         update({ targetCost: Number(e.target.value) })
@@ -576,6 +702,7 @@ export function CpqView({
                   >
                     Target basis / 目标口径
                     <Input
+                      readOnly={!!draft.buPricingSource}
                       value={draft.targetBasis}
                       onChange={(e) => update({ targetBasis: e.target.value })}
                     />

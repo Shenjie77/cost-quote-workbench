@@ -48,7 +48,7 @@ export function ProfitShareEditor({
         className="justify-between"
       >
         <div>
-          <p>BU Profit Share Rates</p>
+          <p>BU Rates / BU 占比</p>
           <Text as="p" tone="muted" className="mt-1">
             Share is deducted from the net quotation price. Existing quotations
             retain their applied rates.
@@ -80,6 +80,9 @@ export function ProfitShareEditor({
               <TableHead className="w-48">BU Code</TableHead>
               <TableHead variant="numeric" className="w-48 text-right">
                 Profit Share Rate (%)
+              </TableHead>
+              <TableHead variant="numeric">
+                CPQ Cost (%) / CPQ 成本占比
               </TableHead>
               <TableHead className="w-24 text-center">Active</TableHead>
               <TableHead className="w-20 text-center">Action</TableHead>
@@ -125,6 +128,25 @@ export function ProfitShareEditor({
                     }
                   />
                 </TableCell>
+                <TableCell variant="numeric">
+                  <Input
+                    type="number"
+                    aria-label={`${row.bu || 'New BU'} CPQ cost percentage`}
+                    value={row.cpqCostPercent ?? ''}
+                    placeholder="Not set / 未设置"
+                    min="0.01"
+                    max="100"
+                    step="0.01"
+                    onChange={(event) =>
+                      update(row.id, {
+                        cpqCostPercent:
+                          event.target.value === ''
+                            ? null
+                            : Number(event.target.value),
+                      })
+                    }
+                  />
+                </TableCell>
                 <TableCell className="text-center">
                   <CheckInput
                     type="checkbox"
@@ -159,7 +181,7 @@ export function ProfitShareEditor({
             ))}
             {!rows.length && (
               <TableRow>
-                <TableCell colSpan={5} className="h-24 text-center">
+                <TableCell colSpan={6} className="h-24 text-center">
                   {items.length
                     ? 'No matching BU.'
                     : 'No profit share rates configured. Add a BU and its rate, then save this tab.'}
@@ -183,9 +205,11 @@ export function ProfitShareEditor({
         </Surface>
       )}
       <Surface as="p" variant="footer" tone="muted" textRole="body-small">
-        BU Code is for manual comparison with company records only. Cost inputs
-        and profit sharing continue to use BU names. Unconfigured or inactive
-        BUs use 0% and are flagged in Pricing Parameters. Apply updated rates
+        CPQ quote = BU Summary cost ÷ CPQ cost percentage. Enter 50 for 50%. CPQ
+        报价 = BU 汇总成本 ÷ CPQ 成本占比；填写 50 表示 50%，未设置时不计算。 BU
+        Code is for manual comparison with company records only. Cost inputs and
+        profit sharing continue to use BU names. Unconfigured or inactive BUs
+        use 0% and are flagged in Pricing Parameters. Apply updated rates
         explicitly from the quotation page.
       </Surface>
     </>

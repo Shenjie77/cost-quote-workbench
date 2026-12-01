@@ -53,3 +53,9 @@ cost-cli project apply-masterdata --project-id ID --tab profit-share --expected-
 主数据条目为 `{id, bu, ratePercent, active}`；更新使用标准 `OperationRequest`，`operation` 为 `masterdata.update`，`changes` 使用 `upsert/remove`。项目报价设置里的 `pricing.profitShareRates` 和 `profitShareMasterDataRevision` 是已采用的快照。
 
 使用 `$ssr-masterdata-profit-share-maintain` 独立维护比例，不读取项目。使用 `$ssr-quote-price` 在指定项目应用比例及编制定价。项目列表、报价页面、标准 Excel 和公司模板导出共用计算引擎；客户文件只显示报价和商务条款，内部成本、分成及 GP 不写入客户 Excel。
+
+## CPQ 成本占比
+
+BU 主数据额外提供 `cpqCostPercent`，与利润分成 `ratePercent` 独立。填写 50 表示 50%，CPQ 报价 = BU Summary 对应成本 ÷ 0.5。有效值大于 0 且不超过 100；空值表示未配置，不能引用报价。旧数据无需补默认值。
+
+CPQ 页面直接复用成本汇总的 Category → BU 计算，保留未分配到 BU 的报表费用，不使用利润分成模块的成本重分配。每个 BU 的“引用报价”将该报价作为现有 CPQ 数量计算目标；成本版本、对应成本或已保存的全局 CPQ 比例变化后，目标自动刷新，已有计算结果需重算。历史归档保留原目标和计算口径。旧的手动目标继续可用，通过“Use 成本版本”可切回整合成本目标。

@@ -107,6 +107,7 @@ import {
 } from '@/features/ssr/domain';
 import { normalizeDigestDate } from '@/features/agent/digest-domain';
 import { CpqView } from '@/features/cpq/cpq-view';
+import type { ProfitShareRate } from '@/features/quote/profit-share';
 import { emptyCpq, type CpqWorkspace } from '@/features/cpq/domain';
 import type { TravelCostRow } from '@/features/cost/additional-travel-domain';
 import { CostView } from '@/features/cost/cost-view';
@@ -2569,6 +2570,15 @@ function ProjectSessionApp({
         projectId={exportProject.id}
         key={activeProject.id}
         value={cpq}
+        buRates={
+          (globalMasterData.tabs['profit-share']?.record?.items as
+            | ProfitShareRate[]
+            | undefined) ?? []
+        }
+        onOpenBuRates={() => {
+          setMasterDataTab('profit-share');
+          navigate('master-data');
+        }}
         catalogRevision={masterDataRevisions?.['cpq-catalog']}
         onApplyCatalog={applyCpqCatalogFromGlobal}
         catalogApplyDisabled={

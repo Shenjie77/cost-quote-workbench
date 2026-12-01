@@ -23,6 +23,8 @@ export type ProfitShareRate = {
   /** Human-maintained company code only; BU matching and record identity never use it. */
   buCode?: string;
   ratePercent: number;
+  /** CPQ quotation = BU Summary cost / (this percentage / 100). */
+  cpqCostPercent?: number | null;
   active: boolean;
 };
 
@@ -86,6 +88,17 @@ export function validateProfitShareRates(value: unknown): string[] {
     )
       errors.push(
         `Profit-share rate for ${labelBu(entry.bu) || `row ${index + 1}`} must be between 0 and 100%.`,
+      );
+    if (
+      entry.cpqCostPercent !== undefined &&
+      entry.cpqCostPercent !== null &&
+      (typeof entry.cpqCostPercent !== 'number' ||
+        !Number.isFinite(entry.cpqCostPercent) ||
+        entry.cpqCostPercent <= 0 ||
+        entry.cpqCostPercent > 100)
+    )
+      errors.push(
+        `CPQ cost percentage for ${labelBu(entry.bu) || `row ${index + 1}`} must be greater than 0 and at most 100%.`,
       );
     if (typeof entry.active !== 'boolean')
       errors.push(`Profit-share row ${index + 1} requires an active flag.`);

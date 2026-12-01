@@ -24,6 +24,7 @@ export type CpqSelection = {
   reason: string;
 };
 export type CpqDraft = {
+  buPricingSource?: { category: string; bu: string };
   brief: string;
   costVersion: string;
   targetCost: number;

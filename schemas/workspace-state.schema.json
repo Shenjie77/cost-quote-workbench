@@ -520,6 +520,11 @@
           "minimum": 0,
           "maximum": 100
         },
+        "cpqCostPercent": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
         "active": {
           "type": "boolean"
         }
@@ -2051,6 +2056,15 @@
         "selections"
       ],
       "properties": {
+        "buPricingSource": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["category", "bu"],
+          "properties": {
+            "category": { "type": "string", "maxLength": 10000 },
+            "bu": { "type": "string", "maxLength": 10000 }
+          }
+        },
         "brief": {
           "type": "string",
           "maxLength": 10000

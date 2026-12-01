@@ -51,6 +51,9 @@ const { ProfitShareSummary } =
   await import('../features/quote/profit-share-summary.tsx');
 const { ProfitShareEditor } =
   await import('../features/master-data/profit-share-editor.tsx');
+const { CpqView } = await import('../features/cpq/cpq-view.tsx');
+const { emptyCpq } = await import('../features/cpq/domain.ts');
+const { makeCostSnapshot } = await import('./helpers.mjs');
 hooks.deregister();
 
 const noop = () => {};
@@ -290,4 +293,24 @@ test('master-data rate editor is independent of projects and flags duplicate BU 
   assert.match(markup, /requires a unique BU/);
   assert.match(markup, /min="0"/);
   assert.match(markup, /max="100"/);
+});
+
+
+test('CPQ UI shows category BU quotation and independent master-data percentage entry', () => {
+  const baseline = { ...makeCostSnapshot(), code: 'V1', state: 'Draft' };
+  baseline.costRows = [{ ...baseline.costRows[0], category: 'Service A', bu: 'CORE',
+    years: baseline.costRows[0].years.map((y, i) => ({ ...y, cost: i ? 0 : 100 })) }];
+  const buRates = [{ id: 'core', bu: 'CORE', ratePercent: 10, cpqCostPercent: 50, active: true }];
+  const html = renderToStaticMarkup(React.createElement(CpqView, {
+    projectId: 'P', value: emptyCpq(), onChange: noop, baseline, totalCost: 100,
+    buRates, onOpenBuRates: noop, announce: noop,
+  }));
+  assert.match(html, /BU Summary Cost/);
+  assert.match(html, /Service A/);
+  assert.match(html, /50%/);
+  assert.match(html, /200\.00/);
+  assert.match(html, /Use quote/);
+  const editor = renderToStaticMarkup(React.createElement(ProfitShareEditor, { items: buRates, setItems: noop, query: '' }));
+  assert.match(editor, /CPQ Cost \(%\)/);
+  assert.match(editor, /aria-label="CORE CPQ cost percentage"[^>]*value="50"/);
 });
