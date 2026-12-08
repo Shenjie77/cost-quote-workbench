@@ -74,7 +74,12 @@ export function buildCategoryDimensionSummary(
         '2.3.4',
         '15',
       ]) {
-        const cost = amounts[code] ?? 0;
+        // ARP personnel already appears in the allocated dimension rows.
+        const cost =
+          code === '2.3.1.2'
+            ? (section.items.find((item) => item.accountCode === code)?.total ??
+              0)
+            : (amounts[code] ?? 0);
         if (!cost) continue;
         items.push({
           key: `__STATEMENT__:${code}`,

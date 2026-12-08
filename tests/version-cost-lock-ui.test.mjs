@@ -121,7 +121,7 @@ test('locked cost keeps Group, Scope, BU, RE, statement and Subcon tabs availabl
   assert.match(markup, /Subcon/);
 });
 
-test('locked statement disables only money inputs and refuses write callbacks', () => {
+test('locked statement disables money inputs and the ARP split and refuses write callbacks', () => {
   let writes = 0;
   const props = {
     rows: snapshot.costRows,
@@ -140,11 +140,21 @@ test('locked statement disables only money inputs and refuses write callbacks', 
     const before = writes;
     inputs[0].props.onChange({ target: { value: '100' } });
     inputs[0].props.onBlur({ target: { value: '100' } });
-    assert.equal(writes - before, readOnly ? 0 : 2);
+    const split = walk(tree).find(
+      (node) =>
+        node.props['aria-label'] ===
+        'Split ARP labour into non-in-house labour',
+    );
+    assert.equal(split.props.checked, false);
+    assert.equal(split.props.disabled, readOnly);
+    split.props.onCheckedChange(true);
+    assert.equal(writes - before, readOnly ? 0 : 3);
     const markup = renderToStaticMarkup(
       React.createElement(CostStatementTable, { ...props, readOnly }),
     );
-    const fields = markup.match(/<input[^>]*>/g) || [];
+    const fields = (markup.match(/<input[^>]*>/g) || []).filter(
+      (field) => !field.includes('type="checkbox"'),
+    );
     assert.equal(fields.length, inputs.length);
     assert.ok(
       fields.every((field) => / disabled(?:[ =])/.test(field) === readOnly),

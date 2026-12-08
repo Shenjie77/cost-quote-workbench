@@ -732,6 +732,9 @@
           "type": "string",
           "maxLength": 200
         },
+        "hqTravelExcluded": {
+          "$ref": "https://local.cost-workbench/schemas/cost-export/2.0.0#/$defs/costRow/properties/hqTravelExcluded"
+        },
         "id": {
           "$ref": "#/$defs/identifier"
         },

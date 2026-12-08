@@ -179,6 +179,10 @@
           "type": "string",
           "maxLength": 200
         },
+        "hqTravelExcluded": {
+          "type": "boolean",
+          "description": "Exclude this HQ personnel row from travel calculations for remote support."
+        },
         "id": {
           "allOf": [
             {
@@ -619,6 +623,10 @@
         },
         "nonInHouseLabour": {
           "$ref": "#/$defs/moneyInput"
+        },
+        "splitArpLabour": {
+          "type": "boolean",
+          "description": "Classify internal ARP pool personnel as non-in-house labour in the cost statement."
         },
         "settlement": {
           "$ref": "#/$defs/moneyInput"

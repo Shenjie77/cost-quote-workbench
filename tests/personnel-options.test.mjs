@@ -10,6 +10,9 @@ import {
   validatePersonnelAllowanceSelection,
   getHQTravelSummary,
   getCostStatementValues,
+  buildReconciledCostDimensionSummary,
+  roundMoney,
+  totalRowCost,
   isHQTravelEnabled,
 } from '../features/cost/domain.ts';
 import { validateCostExportSnapshot } from '../features/cost/validation.ts';
@@ -17,6 +20,12 @@ import { buildCostExportSnapshot } from '../features/cost/build-export-snapshot.
 import { buildCostWorkbookBytes } from '../features/cost/export-workbook.ts';
 import { buildSimpleCostWorkbookBytes } from '../features/cost/export-simple-workbook.ts';
 import { previewCostImport } from '../features/cost/import-workbook.ts';
+import {
+  buildGroupCostSections,
+  buildGroupCostSummary,
+  categoryStatementAmounts,
+} from '../features/cost/group-cost-summary.ts';
+import { buildCategoryDimensionSummary } from '../features/cost/category-dimension-summary.ts';
 
 const fixture = () => {
   const snapshot = makeCostSnapshot();
@@ -95,6 +104,159 @@ const value = (cell) =>
   typeof cell.value === 'object' && cell.value !== null
     ? (cell.value.result ?? 0)
     : cell.value;
+
+test('remote HQ and opt-in ARP splitting reconcile statement, category, dimensions and both workbooks', async () => {
+  const s = fixture();
+  const [local, arp, hq, other] = s.costRows;
+  arp.category = 'External support';
+  const remote = {
+    ...structuredClone(hq),
+    id: 'remote-hq',
+    hqTravelExcluded: true,
+  };
+  s.costRows.push(remote);
+  s.travelSettings.enabled = true;
+  s.manualCosts.nonInHouseLabour = 25.01;
+  s.manualCosts.otherServiceRate = 0.01;
+  const calculate = () =>
+    getCostStatementValues(
+      s.costRows,
+      s.resourceTypes,
+      travel(s).totalCost,
+      s.manualCosts,
+    );
+  const original = calculate();
+  assert.equal(original.nonInHouseLabour, 25.01);
+  s.manualCosts.splitArpLabour = true;
+  const split = calculate();
+  assert.equal(
+    split.inHouseLabour,
+    roundMoney(
+      [local, hq, other, remote].reduce(
+        (sum, row) => sum + totalRowCost(row),
+        0,
+      ),
+    ),
+  );
+  assert.equal(split.nonInHouseLabour, roundMoney(totalRowCost(arp) + 25.01));
+  assert.equal(split.labour, original.labour);
+  assert.equal(split.otherService, original.otherService);
+  assert.equal(split.totalWithRisk, original.totalWithRisk);
+  assert.deepEqual(
+    travel(s).hqRows.map((row) => row.id),
+    [hq.id],
+  );
+  assert.equal(travel(s).totalCost, 1150);
+
+  const groups = buildGroupCostSections(
+    buildGroupCostSummary(
+      s.costRows,
+      s.resourceTypes,
+      s.travelSettings,
+      s.manualCosts,
+    ),
+  );
+  const arpSection = groups.find((item) => item.category === arp.category);
+  assert.equal(categoryStatementAmounts(arpSection.items)['2.3.1.1'], 0);
+  assert.ok(
+    categoryStatementAmounts(arpSection.items)['2.3.1.2'] >= totalRowCost(arp),
+  );
+  const scope = buildReconciledCostDimensionSummary(
+    s.costRows,
+    'scope',
+    s.resourceTypes,
+    split.travel,
+    s.manualCosts,
+  );
+  assert.equal(
+    scope.find((item) => item.key === '__STATEMENT__:2.3.1.2').cost,
+    25.01,
+  );
+  assert.equal(
+    roundMoney(scope.reduce((sum, item) => sum + item.cost, 0)),
+    split.sales,
+  );
+  const byCategory = buildCategoryDimensionSummary(
+    s.costRows,
+    'scope',
+    s.resourceTypes,
+    groups,
+  );
+  assert.equal(
+    roundMoney(byCategory.reduce((sum, item) => sum + item.total, 0)),
+    split.totalWithRisk,
+  );
+
+  const full = await load(await buildCostWorkbookBytes(s));
+  const statement = full.getWorksheet('06_Cost_Statement');
+  const statementAmount = (code) =>
+    value(
+      statement.getCell(
+        rowOf(statement, column(statement, 'Code'), code),
+        column(statement, 'Total Cost (SGD)'),
+      ),
+    );
+  assert.equal(statementAmount('2.3.1.1'), split.inHouseLabour);
+  assert.equal(statementAmount('2.3.1.2'), split.nonInHouseLabour);
+  assert.equal(statementAmount('2.3.1.3'), 1150);
+  const detail = full.getWorksheet('01_Cost_Detail');
+  assert.equal(
+    detail.getCell(rowOf(detail, 1, arp.id), column(detail, 'Statement Code'))
+      .value,
+    '2.3.1.2',
+  );
+  assert.equal(
+    detail.getCell(rowOf(detail, 1, remote.id), column(detail, 'HQ Travel'))
+      .value,
+    'No',
+  );
+  assert.equal(
+    detail.getCell(
+      rowOf(detail, 1, 'MANUAL-2-3-1-2'),
+      column(detail, 'Direct Cost'),
+    ).value,
+    25.01,
+  );
+  const level = full.getWorksheet('05_Summary_RE_Level');
+  assert.equal(
+    value(level.getCell(level.rowCount, column(level, 'In-house Labour Cost'))),
+    split.inHouseLabour,
+  );
+
+  for (const sheets of [
+    undefined,
+    ['Cost Statement', 'Summary Scope', 'Summary Group'],
+  ]) {
+    const simple = await load(
+      await buildSimpleCostWorkbookBytes(s, undefined, sheets),
+    );
+    const statement = simple.getWorksheet('Cost Statement');
+    const labourRow = Array.from(
+      { length: statement.rowCount },
+      (_, i) => i + 1,
+    ).find((row) => statement.getCell(row, 1).text.startsWith('2.3.1.2 '));
+    assert.equal(
+      value(statement.getCell(labourRow, 2)),
+      split.nonInHouseLabour,
+    );
+    assert.match(statement.getCell(labourRow, 2).formula, /\$D\$3/);
+    assert.equal(statement.getCell('D3').value, 25.01);
+    const summary = simple.getWorksheet('Summary Scope');
+    assert.equal(
+      value(summary.getCell(summary.rowCount, 4)),
+      split.totalWithRisk,
+    );
+    const group = simple.getWorksheet('Summary Group');
+    assert.equal(value(group.getCell(group.rowCount, 11)), split.totalWithRisk);
+  }
+
+  hq.hqTravelExcluded = true;
+  assert.equal(travel(s).totalCost, 0);
+  assert.equal(travel(s).airfareCost, 0);
+  s.manualCosts.splitArpLabour = false;
+  assert.equal(calculate().inHouseLabour, original.inHouseLabour);
+  assert.equal(calculate().nonInHouseLabour, original.nonInHouseLabour);
+});
 
 test('explicit RE Type selection applies 3% to HQ and OTHER across all years and leaves unselected LOCAL/ARP unchanged', () => {
   const s = fixture();

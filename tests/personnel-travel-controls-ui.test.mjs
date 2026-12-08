@@ -165,6 +165,42 @@ test('legacy travel shows its saved enabled behavior and can be explicitly disab
   assert.doesNotMatch(html, /no travel cost is included/);
 });
 
+test('HQ travel row selection excludes remote effort and can be restored only while unlocked', () => {
+  const props = fixture();
+  const hq = props.rows.find((row) =>
+    props.resourceTypes.some(
+      (resource) => resource.id === row.reTypeId && resource.pool === 'HQ',
+    ),
+  );
+  let rows = [hq, { ...hq, id: 'remote-hq', scope: 'Remote support' }];
+  const toggle = (locked = false) =>
+    walk(
+      HQTravelPanel({
+        ...props,
+        rows,
+        locked,
+        settings: { ...props.settings, enabled: true },
+        setSettings: noop,
+        setRows: (update) => {
+          rows = update(rows);
+        },
+      }),
+    ).find(
+      (node) =>
+        node.props['aria-label'] ===
+        'Include HQ travel for row 2: Remote support',
+    );
+  assert.equal(toggle().props.checked, true);
+  toggle().props.onCheckedChange(false);
+  assert.equal(rows[0], hq);
+  assert.equal(rows[1].hqTravelExcluded, true);
+  assert.equal(toggle(true).props.disabled, true);
+  toggle(true).props.onCheckedChange(true);
+  assert.equal(toggle().props.checked, false);
+  toggle().props.onCheckedChange(true);
+  assert.equal(rows[1].hqTravelExcluded, false);
+});
+
 test('locked rate assumptions keep details navigation available while date editors are disabled', () => {
   const snapshot = makeCostSnapshot();
   const html = render(RateAssumptions, {

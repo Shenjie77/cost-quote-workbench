@@ -27,6 +27,8 @@ import {
   getAllowancePools,
   isHQTravelEnabled,
   isHQTravelResource,
+  isHQTravelRow,
+  isNonInHousePersonnel,
   isCostStatementGroupRow,
   getLabourRateFactors,
   roundMoney,
@@ -497,7 +499,9 @@ const buildDetailRows = (snapshot: CostExportSnapshot): ExportDetailRow[] => {
     );
     const statementCode =
       resource?.category === 'internal'
-        ? '2.3.1.1'
+        ? isNonInHousePersonnel(resource, snapshot.manualCosts)
+          ? '2.3.1.2'
+          : '2.3.1.1'
         : resource?.category === 'subcontract'
           ? '2.3.2'
           : 'UNMAPPED';
@@ -536,7 +540,7 @@ const buildDetailRows = (snapshot: CostExportSnapshot): ExportDetailRow[] => {
       rateUnit: resource?.category === 'internal' ? 'MD' : '',
       hqTravel: resource
         ? isHQTravelEnabled(snapshot.travelSettings) &&
-          isHQTravelResource(resource, snapshot.travelSettings)
+          isHQTravelRow(row, resource, snapshot.travelSettings)
         : null,
       mdPerSite: Number(row.mdPerSite || 0),
       inputMode: row.inputMode,
@@ -642,16 +646,21 @@ const buildDetailRows = (snapshot: CostExportSnapshot): ExportDetailRow[] => {
     snapshot.manualCosts,
     snapshot.subcontractCost,
     getY1Year(snapshot.rateSettings),
-  ).filter(
-    (row) =>
-      row.mode === 'manual' &&
-      row.manualKey !== undefined &&
-      (roundMoney(row.amount) > 0 ||
-        (row.code === '2.3.4.2' &&
-          snapshot.manualCosts.otherServiceRate !== undefined)),
-  );
+  ).filter((row) => row.mode === 'manual' && row.manualKey !== undefined);
   manualRows.forEach((statementRow) => {
-    const amount = roundMoney(statementRow.amount);
+    const amount = roundMoney(
+      statementRow.manualKey === 'nonInHouseLabour'
+        ? snapshot.manualCosts.nonInHouseLabour
+        : statementRow.amount,
+    );
+    if (
+      amount <= 0 &&
+      !(
+        statementRow.code === '2.3.4.2' &&
+        snapshot.manualCosts.otherServiceRate !== undefined
+      )
+    )
+      return;
     rows.push({
       id: `MANUAL-${statementRow.code.replaceAll('.', '-')}`,
       sourceKind: 'STATEMENT_MANUAL',
@@ -1034,7 +1043,7 @@ const buildGradeSummaryGroups = (
       (row) =>
         row.sourceKind === 'COST_INPUT' &&
         row.costLayer === 'SALES' &&
-        row.resourceCategory === 'internal',
+        row.statementCode === '2.3.1.1',
     )
     .forEach((row) => {
       const grade = snapshot.resourceTypes.find(
@@ -1430,6 +1439,7 @@ const addGradeSummarySheet = (
     const criteria: Array<readonly [DetailColumnKey, string]> = [
       ['costLayer', quoteFormulaText('SALES')],
       ['resourceCategory', quoteFormulaText('internal')],
+      ['statementCode', quoteFormulaText('2.3.1.1')],
       [
         'gradeIdKey',
         String(detail.exactKeys.get('gradeId')!.get(group.gradeId!)!),
@@ -2336,6 +2346,7 @@ function linkFullInputFormulas(
   assumptions: import('exceljs').Worksheet,
 ) {
   const factors = getLabourRateFactors(snapshot.rateSettings);
+  const costRows = new Map(snapshot.costRows.map((row) => [row.id, row]));
   const resourceRows = new Map<string, number>();
   const assumptionRows = new Map<string, number>();
   assumptions.eachRow((row) => {
@@ -2388,7 +2399,9 @@ function linkFullInputFormulas(
         year.cost,
       );
     });
-    if (isHQTravelResource(resource, snapshot.travelSettings)) {
+    if (
+      isHQTravelRow(costRows.get(source.id)!, resource, snapshot.travelSettings)
+    ) {
       const md = absoluteCellReference(
         detail.sheet,
         requireColumn(detail.columns, 'totalMandays'),

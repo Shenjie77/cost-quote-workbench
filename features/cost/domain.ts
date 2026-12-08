@@ -68,6 +68,8 @@ export type CostInputRow = {
   category?: string;
   /** Optional personnel grouping label, independent of Scope. Empty/absent means Unassigned Group. */
   groupName?: string;
+  /** Excludes remote HQ effort from travel while retaining personnel cost. */
+  hqTravelExcluded?: boolean;
   inputMode?: 'sites' | 'mandays';
   source?: {
     importedValues?: string;
@@ -135,6 +137,8 @@ export type ManualCostInputs = {
   inlandLogistics: number;
   countryWarehousing: number;
   nonInHouseLabour: number;
+  /** Reclassify the captured ARP personnel costs into 2.3.1.2. */
+  splitArpLabour?: boolean;
   settlement: number;
   carFee: number;
   otherService: number;
@@ -178,6 +182,7 @@ export type CostVersionSnapshot = {
 
 export type CostStatementValues = {
   inHouseLabour: number;
+  nonInHouseLabour: number;
   subcontract: number;
   travel: number;
   logistics: number;
@@ -197,8 +202,13 @@ export type CostStatementRow = {
   mode: 'section' | 'subtotal' | 'auto' | 'manual' | 'grand-total';
   amount: number;
   source: string;
-  manualKey?: Exclude<keyof ManualCostInputs, 'categoryRiskWeights'>;
+  manualKey?: ManualCostAmountKey;
 };
+
+export type ManualCostAmountKey = Exclude<
+  keyof ManualCostInputs,
+  'categoryRiskWeights' | 'splitArpLabour'
+>;
 
 /** Style peer service accounts alike without changing their automatic/manual input behavior. */
 export const isCostStatementGroupRow = (row: CostStatementRow): boolean =>
@@ -315,6 +325,20 @@ export const isHQTravelResource = (
   resource.category === 'internal' &&
   (settings.enabled === undefined ? resource.hqTravel : resource.pool === 'HQ');
 
+export const isHQTravelRow = (
+  row: Pick<CostInputRow, 'hqTravelExcluded'>,
+  resource: ResourceType,
+  settings: TravelSettings,
+) => row.hqTravelExcluded !== true && isHQTravelResource(resource, settings);
+
+export const isNonInHousePersonnel = (
+  resource: ResourceType | undefined,
+  settings: ManualCostInputs,
+) =>
+  settings.splitArpLabour === true &&
+  resource?.category === 'internal' &&
+  resource.pool === 'ARP';
+
 /** Rebuild annual internal cost from effort/rate, with 3% only for selected RE Types. */
 export const calculatedYearCost = (
   row: CostInputRow,
@@ -375,7 +399,7 @@ export const getHQTravelSummary = (
     resourceTypes.some(
       (resourceType) =>
         resourceType.id === row.reTypeId &&
-        isHQTravelResource(resourceType, settings),
+        isHQTravelRow(row, resourceType, settings),
     ),
   );
   const hqMandays = roundQuantity(
@@ -438,9 +462,7 @@ function sumResourceCategoryCosts(
 }
 
 /**
- * Maps cost lines into the company statement. `subcontract` resource rows are
- * treated as packaged/partner cost. Time-and-material non-house labour stays a
- * separate manual leaf until the data model can identify the commercial basis.
+ * Maps packaged subcontract and personnel costs into their statement accounts.
  */
 export const getCostStatementValues = (
   rows: CostInputRow[],
@@ -455,13 +477,16 @@ export const getCostStatementValues = (
   const equipment = roundMoney(manual.localPurchasedEquipment);
   const inlandLogistics = roundMoney(manual.inlandLogistics);
   const countryWarehousing = roundMoney(manual.countryWarehousing);
-  const nonInHouseLabour = roundMoney(manual.nonInHouseLabour);
+  const arpLabour = getArpLabourCost(rows, resourceTypes, manual);
+  const nonInHouseLabour = roundMoney(
+    arpLabour + roundMoney(manual.nonInHouseLabour),
+  );
   const settlement = roundMoney(manual.settlement);
   const carFee = roundMoney(manual.carFee);
   const riskContingency = roundMoney(manual.riskContingency);
   const normalizedTravelCost = roundMoney(travelCost);
   const inHouseLabour = roundMoney(
-    sumResourceCategoryCosts(rows, resourceTypes, 'internal'),
+    sumResourceCategoryCosts(rows, resourceTypes, 'internal') - arpLabour,
   );
   const subcontract = roundMoney(
     sumResourceCategoryCosts(rows, resourceTypes, 'subcontract') +
@@ -483,6 +508,7 @@ export const getCostStatementValues = (
   const sales = roundMoney(equipment + period + service);
   return {
     inHouseLabour,
+    nonInHouseLabour,
     subcontract,
     travel: normalizedTravelCost,
     logistics,
@@ -494,6 +520,22 @@ export const getCostStatementValues = (
     totalWithRisk: roundMoney(sales + riskContingency),
   };
 };
+
+export function getArpLabourCost(
+  rows: CostInputRow[],
+  resources: ResourceType[],
+  manual: ManualCostInputs,
+) {
+  if (manual.splitArpLabour !== true) return 0;
+  return roundMoney(
+    rows.reduce((sum, row) => {
+      const resource = resources.find((item) => item.id === row.reTypeId);
+      return (
+        sum + (isNonInHousePersonnel(resource, manual) ? totalRowCost(row) : 0)
+      );
+    }, 0),
+  );
+}
 
 /** Reconcile the EHS base to the rounded amounts displayed for the three eligible accounts. */
 export const getOtherServiceCostBase = (
@@ -631,7 +673,9 @@ export const buildCostStatementRows = (
       level: 2,
       mode: 'auto',
       amount: values.inHouseLabour,
-      source: 'Cost Input · Internal RE / 成本表自有资源',
+      source: manualCosts.splitArpLabour
+        ? 'Cost Input · LOCAL, HQ, OTHER / 自有资源'
+        : 'Cost Input · Internal RE / 成本表自有资源',
     },
     {
       code: '2.3.1.2',
@@ -639,8 +683,10 @@ export const buildCostStatementRows = (
       zh: '外包人力成本',
       level: 2,
       mode: 'manual',
-      amount: roundMoney(manualCosts.nonInHouseLabour),
-      source: 'Manual input / 手动录入',
+      amount: values.nonInHouseLabour,
+      source: manualCosts.splitArpLabour
+        ? 'Cost Input · ARP + manual / ARP + 手动录入'
+        : 'Manual input / 手动录入',
       manualKey: 'nonInHouseLabour',
     },
     {
@@ -902,13 +948,18 @@ export const buildReconciledCostDimensionSummary = (
   for (const code of SUMMARY_STATEMENT_CODES) {
     if (code === '15' && !options.includeRisk) continue;
     const statement = statementRows.find((row) => row.code === code)!;
-    if (statement.amount <= 0) continue;
+    // ARP already follows its personnel row into each reporting dimension.
+    const cost =
+      code === '2.3.1.2'
+        ? roundMoney(manualCosts.nonInHouseLabour)
+        : statement.amount;
+    if (cost <= 0) continue;
     items.push({
       key: `__STATEMENT__:${code}`,
       label: `${code} · ${statement.en}`,
       sites: 0,
       mandays: 0,
-      cost: statement.amount,
+      cost,
       allocationStatus: 'UNALLOCATED',
       resourceCategory: 'unmapped',
     });

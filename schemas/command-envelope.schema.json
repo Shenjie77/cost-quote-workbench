@@ -1584,6 +1584,10 @@
           "type": "number",
           "minimum": 0
         },
+        "nonInHouseLabour": {
+          "type": "number",
+          "minimum": 0
+        },
         "subcontract": {
           "type": "number",
           "minimum": 0

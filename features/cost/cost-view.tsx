@@ -573,6 +573,7 @@ export function CostView({
                 resourceTypes={resourceTypes}
                 settings={travelSettings}
                 setSettings={writeIfUnlocked(setTravelSettings)}
+                setRows={writeIfUnlocked(setRows)}
               />
             }
             projectId={project.id}

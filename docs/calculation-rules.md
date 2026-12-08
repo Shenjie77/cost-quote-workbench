@@ -67,8 +67,11 @@ New cost versions explicitly start with `travelSettings.enabled:false`. **Includ
 HQ Travel** must be selected to include travel. With `enabled:true`, only internal
 resources whose pool is HQ contribute effort; an HQ RE Type alone does not enable
 travel. Disabled travel costs zero, including airfare, while entered monthly
-allowance, trips and airfare prices remain saved for reuse. The panel can still
-show HQ effort as a reference while disabled.
+allowance, trips and airfare prices remain saved for reuse. Under **HQ travel
+rows**, clear the checkbox on each remote-support row. This saves
+`hqTravelExcluded:true` on that row. The row retains its RE Type, personnel cost
+and mandays, and only travelling HQ effort contributes to travel. Separate
+on-site and remote effort into two cost rows when they share the same RE Type.
 
 Historical snapshots without `enabled` retain their saved legacy calculation using
 `hqTravel=true`, so archived amounts do not change. Reading or cloning them does
@@ -82,7 +85,7 @@ Airfare cost    = user-entered trips × airfare per trip
 HQ travel total = allowance cost + airfare cost
 ```
 
-The number of trips is never inferred. HQ travel enters statement account
+Enter round trips for travelling staff. HQ travel enters statement account
 `2.3.1.3` exactly once. No HQ effort means zero HQ travel, even when enabled.
 Neither labour uplift nor the 3% personnel allowance applies to travel expenses.
 
@@ -113,6 +116,12 @@ Total Cost with Risk = 2 Sales Cost + 15 Risk Contingency
 ```
 
 Parent rows are always calculated and cannot be entered directly.
+
+**Split ARP labour** is optional and defaults to off. With it off, all personnel
+costs use 2.3.1.1 and 2.3.1.2 uses the saved manual amount. With it on, ARP costs
+move to 2.3.1.2 and are added to the manual amount for additional external labour.
+LOCAL, HQ and OTHER continue in 2.3.1.1. ARP keeps the original Category, Scope,
+BU and RE Type. The split alone leaves the 2.3.1 subtotal and EHS base unchanged.
 
 ## Double-count controls
 

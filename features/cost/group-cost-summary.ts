@@ -2,6 +2,7 @@
 import {
   YEAR_BUCKETS,
   getHQTravelSummary,
+  getArpLabourCost,
   buildCostStatementRows,
   roundMoney,
   roundQuantity,
@@ -107,6 +108,7 @@ export type GroupCostSummaryRow = {
   riskWeight?: number;
   mandays: number;
   personnel: number;
+  arpLabour?: number;
   travel: number;
   subcontract: number;
   ehs: number;
@@ -274,6 +276,7 @@ export function buildGroupCostSummary(
         groupName: group.groupName,
         kind: 'Group',
         personnel,
+        arpLabour: getArpLabourCost(group.rows, resources, manual),
         travel: hqTravel,
         total: roundMoney(personnel + hqTravel),
         mandays: roundQuantity(
@@ -331,7 +334,13 @@ export function buildGroupCostSummary(
     '2.3.3',
     '2.3.4.1',
   ])
-    accountAmounts.set(code, allocateCategoryAmount(amount(code), direct));
+    accountAmounts.set(
+      code,
+      allocateCategoryAmount(
+        code === '2.3.1.2' ? roundMoney(manual.nonInHouseLabour) : amount(code),
+        direct,
+      ),
+    );
   const ehsBases = direct.map((_, index) => {
     const category = categoryNames[index];
     return roundMoney(
@@ -484,9 +493,11 @@ export function categoryStatementAmounts(items: GroupCostSummaryRow[]) {
   const amounts: Record<string, number> = {};
   for (const item of items) {
     if (item.kind === 'Group') {
+      const arpLabour = item.arpLabour ?? 0;
       amounts['2.3.1.1'] = roundMoney(
-        (amounts['2.3.1.1'] ?? 0) + item.personnel,
+        (amounts['2.3.1.1'] ?? 0) + item.personnel - arpLabour,
       );
+      amounts['2.3.1.2'] = roundMoney((amounts['2.3.1.2'] ?? 0) + arpLabour);
       amounts['2.3.1.3'] = roundMoney((amounts['2.3.1.3'] ?? 0) + item.travel);
     } else if (item.statementAmounts) {
       for (const [code, amount] of Object.entries(item.statementAmounts))

@@ -424,6 +424,17 @@ export const validateCostExportSnapshot = (
         'Category must be text of at most 120 characters.',
       );
     }
+    if (
+      row.hqTravelExcluded !== undefined &&
+      typeof row.hqTravelExcluded !== 'boolean'
+    ) {
+      add(
+        'error',
+        'INVALID_HQ_TRAVEL_EXCLUSION',
+        `${path}/hqTravelExcluded`,
+        'HQ travel exclusion must be true or false.',
+      );
+    }
     if (!row.scope.trim()) {
       add(
         'error',
@@ -638,6 +649,16 @@ export const validateCostExportSnapshot = (
     }
   });
   Object.entries(snapshot.manualCosts).forEach(([field, value]) => {
+    if (field === 'splitArpLabour') {
+      if (typeof value !== 'boolean')
+        add(
+          'error',
+          'INVALID_ARP_LABOUR_SPLIT',
+          '/manualCosts/splitArpLabour',
+          'ARP labour split must be true or false.',
+        );
+      return;
+    }
     if (field === 'categoryRiskWeights') {
       const entries = snapshot.manualCosts.categoryRiskWeights;
       if (

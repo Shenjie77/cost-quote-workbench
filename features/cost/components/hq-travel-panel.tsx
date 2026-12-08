@@ -12,7 +12,9 @@ import { Input } from '@/components/ui/input';
 import {
   getHQTravelSummary,
   isHQTravelEnabled,
+  isHQTravelResource,
   roundMoney,
+  totalRowMandays,
   type CostInputRow,
   type ResourceType,
   type TravelSettings,
@@ -27,6 +29,7 @@ export function HQTravelPanel({
   resourceTypes,
   settings,
   setSettings,
+  setRows,
   locked = false,
   embedded = false,
   announce = () => {},
@@ -35,12 +38,19 @@ export function HQTravelPanel({
   resourceTypes: ResourceType[];
   settings: TravelSettings;
   setSettings: React.Dispatch<React.SetStateAction<TravelSettings>>;
+  setRows?: React.Dispatch<React.SetStateAction<CostInputRow[]>>;
   locked?: boolean;
   embedded?: boolean;
   announce?: (message: string) => void;
 }) {
   const summary = getHQTravelSummary(rows, resourceTypes, settings);
   const enabled = isHQTravelEnabled(settings);
+  const hqRows = rows.flatMap((row) => {
+    const resource = resourceTypes.find((item) => item.id === row.reTypeId);
+    return resource && isHQTravelResource(resource, settings)
+      ? [{ row, resource }]
+      : [];
+  });
   const updateAmount = (key: TravelAmount, raw: string, round = false) => {
     if (locked || !enabled) return;
     const amount = Number(raw);
@@ -128,7 +138,7 @@ export function HQTravelPanel({
       >
         <span>
           <Text as="span" tone="muted">
-            HQ effort{' '}
+            Travelling HQ effort / 出差人天{' '}
           </Text>
           <strong className="tabular-nums">
             {formatNumber(summary.hqMandays)} MD
@@ -206,8 +216,7 @@ export function HQTravelPanel({
           </Surface>
           {!summary.required && (
             <Surface as="p" variant="footer" tone="muted" textRole="body-small">
-              No HQ mandays in this version. Travel will calculate when HQ
-              effort is entered.
+              No travelling HQ mandays. / 当前没有计入差旅的 HQ 人天。
             </Surface>
           )}
           <Surface
@@ -236,11 +245,16 @@ export function HQTravelPanel({
               No labour uplift or 3% allowance
             </Text>
           </Surface>
-          {summary.hqRows.length > 0 && (
+          {hqRows.length > 0 && (
             <Disclosure>
               <DisclosureSummary className="cursor-pointer">
-                HQ effort sources · {summary.hqRows.length} lines
+                HQ travel rows / 差旅行 · {summary.hqRows.length}/
+                {hqRows.length}
               </DisclosureSummary>
+              <Surface as="p" variant="body" tone="muted" textRole="body-small">
+                Uncheck remote support rows. Enter round trips for travelling
+                staff. / 取消勾选远程支持行，往返次数按实际出差人员填写。
+              </Surface>
               <Surface
                 as="ul"
                 variant="body"
@@ -248,12 +262,44 @@ export function HQTravelPanel({
                 textRole="body-small"
                 className="space-y-1"
               >
-                {summary.hqRows.map((row) => (
+                {hqRows.map(({ row, resource }, index) => (
                   <li key={row.id}>
-                    {row.scope} ·{' '}
-                    {resourceTypes.find(
-                      (resource) => resource.id === row.reTypeId,
-                    )?.name || row.reTypeId}
+                    <Surface
+                      as="label"
+                      variant="inline-field"
+                      className="flex items-center"
+                    >
+                      <Checkbox
+                        aria-label={`Include HQ travel for row ${index + 1}: ${row.scope || resource.code}`}
+                        checked={row.hqTravelExcluded !== true}
+                        disabled={locked || !setRows}
+                        onCheckedChange={(checked) => {
+                          if (locked) return;
+                          setRows?.((current) =>
+                            current.map((item) =>
+                              item.id === row.id
+                                ? {
+                                    ...item,
+                                    hqTravelExcluded: checked !== true,
+                                  }
+                                : item,
+                            ),
+                          );
+                        }}
+                      />
+                      <span>
+                        {[
+                          index + 1,
+                          row.groupName,
+                          row.scope,
+                          row.bu,
+                          resource.code,
+                          `${formatNumber(totalRowMandays(row))} MD`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </Surface>
                   </li>
                 ))}
               </Surface>

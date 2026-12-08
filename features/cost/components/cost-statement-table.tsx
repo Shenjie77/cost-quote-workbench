@@ -11,6 +11,7 @@ import type { SubcontractCost } from '@/features/cost/subcontract-domain';
 
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Table,
   TableBody,
@@ -27,6 +28,7 @@ import {
   roundMoney,
   totalRowCost,
   type CostInputRow,
+  type ManualCostAmountKey,
   type ManualCostInputs,
   type ResourceType,
 } from '@/features/cost/domain';
@@ -97,10 +99,7 @@ export function CostStatementTable({
     : [];
 
   /** Commit editable amounts; changing EHS explicitly switches from percentage to manual. */
-  const updateManualCost = (
-    key: Exclude<keyof ManualCostInputs, 'categoryRiskWeights'>,
-    value: number,
-  ) => {
+  const updateManualCost = (key: ManualCostAmountKey, value: number) => {
     if (readOnly) return;
     if (key === 'otherService') {
       setManualCosts((current) => overrideOtherServiceCost(current, value));
@@ -131,6 +130,26 @@ export function CostStatementTable({
           Total with risk ·{' '}
           {values.totalWithRisk ? formatSgd(values.totalWithRisk) : '-'}
         </Text>
+      </Surface>
+      <Surface
+        as="label"
+        variant="inline-field"
+        textRole="body-small"
+        className="flex items-center"
+      >
+        <Checkbox
+          aria-label="Split ARP labour into non-in-house labour"
+          checked={manualCosts.splitArpLabour === true}
+          disabled={readOnly}
+          onCheckedChange={(checked) => {
+            if (!readOnly)
+              setManualCosts((current) => ({
+                ...current,
+                splitArpLabour: checked === true,
+              }));
+          }}
+        />
+        Split ARP labour / 将 ARP 归入外包人力成本 (2.3.1.2)
       </Surface>
       {unmappedRows.length > 0 ? (
         <Surface
@@ -182,6 +201,9 @@ export function CostStatementTable({
               // Visual grouping is independent of input mode: settlement remains editable.
               const isGroupRow = isCostStatementGroupRow(row);
               const isManual = row.mode === 'manual' && row.manualKey;
+              const isSplitLabour =
+                row.manualKey === 'nonInHouseLabour' &&
+                manualCosts.splitArpLabour === true;
               const manualAmount =
                 row.manualKey === 'otherService'
                   ? row.amount
@@ -276,57 +298,67 @@ export function CostStatementTable({
                   </TableCell>
                   <TableCell variant="editable" className="text-right">
                     {isManual && row.manualKey ? (
-                      <div className="relative">
-                        {!!manualAmount && (
-                          <Text
-                            as="span"
-                            tone="muted"
-                            textRole="body-small"
-                            className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2"
-                          >
-                            S$
-                          </Text>
+                      <div>
+                        {isSplitLabour && (
+                          <>
+                            <Text as="span" className="financial-numeral block">
+                              {formatSgd(row.amount)}
+                            </Text>
+                            <Text as="span" tone="muted" textRole="body-small">
+                              Additional manual cost / 额外手工金额
+                            </Text>
+                          </>
                         )}
-                        <Input
-                          variant="grid"
-                          money
-                          aria-label={`${row.en} cost in SGD`}
-                          type="number"
-                          disabled={readOnly}
-                          min="0"
-                          step={
-                            row.manualKey === 'otherService' ||
-                            row.manualKey === 'riskContingency'
-                              ? '0.01'
-                              : '100'
-                          }
-                          className="financial-numeral text-right focus-visible:relative focus-visible:z-20"
-                          value={manualAmount || ''}
-                          placeholder="-"
-                          onChange={(event) =>
-                            updateManualCost(
-                              row.manualKey as Exclude<
-                                keyof ManualCostInputs,
-                                'categoryRiskWeights'
-                              >,
-                              Number(event.target.value),
-                            )
-                          }
-                          onBlur={(event) => {
-                            if (
-                              row.manualKey === 'otherService' &&
-                              manualCosts.otherServiceRate !== undefined
-                            )
-                              return;
-                            updateManualCost(
-                              row.manualKey as Exclude<
-                                keyof ManualCostInputs,
-                                'categoryRiskWeights'
-                              >,
-                              roundMoney(Number(event.target.value)),
-                            );
-                          }}
-                        />
+                        <div className="relative">
+                          {!!manualAmount && (
+                            <Text
+                              as="span"
+                              tone="muted"
+                              textRole="body-small"
+                              className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2"
+                            >
+                              S$
+                            </Text>
+                          )}
+                          <Input
+                            variant="grid"
+                            money
+                            aria-label={
+                              isSplitLabour
+                                ? 'Additional non-in-house labour cost in SGD'
+                                : `${row.en} cost in SGD`
+                            }
+                            type="number"
+                            disabled={readOnly}
+                            min="0"
+                            step={
+                              row.manualKey === 'otherService' ||
+                              row.manualKey === 'riskContingency'
+                                ? '0.01'
+                                : '100'
+                            }
+                            className="financial-numeral text-right focus-visible:relative focus-visible:z-20"
+                            value={manualAmount || ''}
+                            placeholder="-"
+                            onChange={(event) =>
+                              updateManualCost(
+                                row.manualKey as ManualCostAmountKey,
+                                Number(event.target.value),
+                              )
+                            }
+                            onBlur={(event) => {
+                              if (
+                                row.manualKey === 'otherService' &&
+                                manualCosts.otherServiceRate !== undefined
+                              )
+                                return;
+                              updateManualCost(
+                                row.manualKey as ManualCostAmountKey,
+                                roundMoney(Number(event.target.value)),
+                              );
+                            }}
+                          />
+                        </div>
                       </div>
                     ) : (
                       <Text as="span" className="financial-numeral block">

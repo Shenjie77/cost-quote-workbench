@@ -1,4 +1,3 @@
-import { HR_COST } from '../../lib/business-labels.ts';
 /** Live formulas for the simple report. Omitted source sheets retain captured inputs. */
 import type { Cell, Workbook, Worksheet } from 'exceljs';
 import type { CostExportSnapshot } from './contracts.ts';
@@ -7,11 +6,13 @@ import {
   buildCostStatementRows,
   buildReconciledCostDimensionSummary,
   buildSubcontractScopeSummary,
+  getArpLabourCost,
   getCostSummaryStatementCode,
   getHQTravelSummary,
   getLabourRateFactors,
   getY1Year,
-  isHQTravelResource,
+  isHQTravelRow,
+  isNonInHousePersonnel,
   roundMoney,
   totalRowCost,
   totalRowMandays,
@@ -187,7 +188,7 @@ export function simpleDimensionItems(
       label: `${code} · ${statement.en}`,
       sites: 0,
       mandays: 0,
-      cost: statement.amount,
+      cost: code === '2.3.1.2' ? 0 : statement.amount,
       shareRatio: 0,
       allocationStatus: 'UNALLOCATED',
       resourceCategory: 'unmapped',
@@ -208,6 +209,8 @@ function linkPersonnel(
   const calc = workbook.addWorksheet('Cost Calculations', { state: 'hidden' });
   calc.getCell('A1').value =
     'Annual quantities, captured rates and exact HQ travel allocation';
+  if (snapshot.manualCosts.splitArpLabour)
+    calc.getCell('AG4').value = 'ARP labour for 2.3.1.2';
   for (const [address, label] of [
     ['A2', 'Monthly allowance'],
     ['C2', 'Trips'],
@@ -263,7 +266,7 @@ function linkPersonnel(
       (item) => item.id === row.reTypeId,
     )!;
     return row.years.map((_, year) =>
-      isHQTravelResource(resource, snapshot.travelSettings)
+      isHQTravelRow(row, resource, snapshot.travelSettings)
         ? {
             md: yearRowMandays(row, year),
             months:
@@ -336,7 +339,7 @@ function linkPersonnel(
     const resource = snapshot.resourceTypes.find(
       (item) => item.id === row.reTypeId,
     )!;
-    const hq = isHQTravelResource(resource, snapshot.travelSettings);
+    const hq = isHQTravelRow(row, resource, snapshot.travelSettings);
     const annual = [] as number[];
     for (let year = 0; year < 5; year++, n++) {
       annual.push(n);
@@ -367,6 +370,13 @@ function linkPersonnel(
       calc.getCell(`B${n}`).value = row.scope.trim() || 'UNSPECIFIED';
       calc.getCell(`C${n}`).value = `Y${year + 1}`;
       calc.getCell(`V${n}`).value = resource.category;
+      if (snapshot.manualCosts.splitArpLabour)
+        calc.getCell(`AG${n}`).value = isNonInHousePersonnel(
+          resource,
+          snapshot.manualCosts,
+        )
+          ? 'ARP'
+          : '';
       calc.getCell(`W${n}`).value = row.groupName?.trim() || '';
       calc.getCell(`X${n}`).value = row.category?.trim() || '';
       calc.getCell(`Y${n}`).value = row.bu.trim() || 'UNSPECIFIED';
@@ -736,7 +746,41 @@ export function linkSimpleCostFormulas(
     statement
       ? ref(statement, cells.get(code)!)
       : String(statementRows.find((row) => row.code === code)?.amount ?? 0);
+  const splitArp = snapshot.manualCosts.splitArpLabour === true;
+  const manualAmount = roundMoney(snapshot.manualCosts.nonInHouseLabour);
+  const manualNonInHouse = splitArp
+    ? statement
+      ? money(ref(statement, '$D$3'))
+      : String(manualAmount)
+    : account('2.3.1.2');
+  const unlinked = snapshot.costRows.filter((row) => !refs.has(row.id));
+  const unlinkedArp = (category?: string) =>
+    getArpLabourCost(
+      category === undefined
+        ? unlinked
+        : unlinked.filter((row) => (row.category?.trim() || '') === category),
+      snapshot.resourceTypes,
+      snapshot.manualCosts,
+    );
+  const arpCost = (category?: string) => {
+    if (!splitArp) return '0';
+    const criteria: [string, string][] = [['AG', 'ARP']];
+    if (category !== undefined) criteria.push(['X', category]);
+    return sum([aggregate('G', criteria), String(unlinkedArp(category))]);
+  };
   if (statement) {
+    if (splitArp) {
+      statement.getRow(3).height = 30;
+      if (statement.columnCount < 4) statement.getColumn(4).width = 25;
+      statement.getCell('C3').value = 'Additional labour / 额外手工人力';
+      statement.getCell('C3').alignment = {
+        vertical: 'middle',
+        wrapText: true,
+      };
+      statement.getCell('D3').value = manualAmount;
+      statement.getCell('D3').numFmt = statement.getCell('B5').numFmt;
+      input(statement.getCell('D3'));
+    }
     const sums: Record<string, string[]> = {
       '2': ['2.1.2', '2.2', '2.3'],
       '2.2': ['2.2.1'],
@@ -757,19 +801,22 @@ export function linkSimpleCostFormulas(
       else if (row.code === '2.3.1.1' && calc)
         set(
           cell,
-          sum([
-            aggregate('G', [['V', 'internal']]),
-            ...snapshot.costRows
-              .filter(
-                (row) =>
-                  !refs.has(row.id) &&
-                  snapshot.resourceTypes.find((r) => r.id === row.reTypeId)
-                    ?.category === 'internal',
-              )
-              .map(rowBase),
-          ]),
+          money(
+            `${sum([
+              aggregate('G', [['V', 'internal']]),
+              ...unlinked
+                .filter(
+                  (row) =>
+                    snapshot.resourceTypes.find((r) => r.id === row.reTypeId)
+                      ?.category === 'internal',
+                )
+                .map(rowBase),
+            ])}-${arpCost()}`,
+          ),
           row.amount,
         );
+      else if (row.code === '2.3.1.2' && splitArp)
+        set(cell, sum([manualNonInHouse, arpCost()]), row.amount);
       else if (
         row.code === '2.3.2' &&
         (links.size || workbook.getWorksheet('Subcon Detail'))
@@ -793,7 +840,7 @@ export function linkSimpleCostFormulas(
         snapshot.manualCosts.otherServiceRate !== undefined
       ) {
         statement.getCell('A3').value = 'EHS Rate';
-        statement.getRow(3).height = 24;
+        statement.getRow(3).height = splitArp ? 30 : 24;
         statement.getCell('A3').alignment = { vertical: 'middle' };
         statement.getCell('B3').alignment = {
           vertical: 'middle',
@@ -874,7 +921,9 @@ export function linkSimpleCostFormulas(
       set(
         sheet.getCell(`D${n}`),
         code
-          ? account(code)
+          ? code === '2.3.1.2'
+            ? manualNonInHouse
+            : account(code)
           : sum([
               aggregate('G', criteria),
               ...rows
@@ -929,7 +978,7 @@ export function linkSimpleCostFormulas(
   });
   categoryCalc.getRow(4).values = [
     'Category',
-    HR_COST.en,
+    'In-house Labour',
     'HQ Travel',
     'Subcontract',
     'Direct cost',
@@ -945,6 +994,7 @@ export function linkSimpleCostFormulas(
     'Default / saved risk share',
     'Risk',
     'Active risk weight',
+    'ARP labour',
   ];
   const lastCategory = categories.length + 4;
   const allocations: Record<string, string> = {
@@ -984,9 +1034,16 @@ export function linkSimpleCostFormulas(
       ['V', 'internal'],
     ];
     categoryCalc.getCell(`A${n}`).value = category || 'Uncategorized';
+    const categoryArp = section.items.reduce(
+      (sum, item) => sum + (item.arpLabour ?? 0),
+      0,
+    );
+    set(categoryCalc.getCell(`R${n}`), arpCost(category), categoryArp);
     set(
       categoryCalc.getCell(`B${n}`),
-      calc ? aggregate('G', criteria) : String(amounts['2.3.1.1'] ?? 0),
+      calc
+        ? money(`${aggregate('G', criteria)}-R${n}`)
+        : String(amounts['2.3.1.1'] ?? 0),
       amounts['2.3.1.1'] ?? 0,
     );
     set(
@@ -1023,9 +1080,10 @@ export function linkSimpleCostFormulas(
     );
     const direct =
       (amounts['2.3.1.1'] ?? 0) +
+      categoryArp +
       (amounts['2.3.1.3'] ?? 0) +
       (amounts['2.3.2'] ?? 0);
-    set(categoryCalc.getCell(`E${n}`), `SUM(B${n}:D${n})`, direct);
+    set(categoryCalc.getCell(`E${n}`), `SUM(B${n}:D${n},R${n})`, direct);
     for (const code of [
       '2.1.2',
       '2.2.1.2',
@@ -1036,12 +1094,18 @@ export function linkSimpleCostFormulas(
     ])
       set(
         categoryCalc.getCell(`${allocations[code]}${n}`),
-        allocationFormula(account(code), 'E', n),
-        amounts[code] ?? 0,
+        allocationFormula(
+          code === '2.3.1.2' ? manualNonInHouse : account(code),
+          'E',
+          n,
+        ),
+        code === '2.3.1.2'
+          ? roundMoney((amounts[code] ?? 0) - categoryArp)
+          : (amounts[code] ?? 0),
       );
     set(
       categoryCalc.getCell(`L${n}`),
-      `SUM(B${n}:D${n},I${n}:J${n})`,
+      `SUM(E${n},I${n}:J${n})`,
       (amounts['2.3.1'] ?? 0) +
         (amounts['2.3.2'] ?? 0) +
         (amounts['2.3.3'] ?? 0),
@@ -1104,9 +1168,11 @@ export function linkSimpleCostFormulas(
                 (code) => `${col}${cells.get(code)!.slice(1)}`,
               ),
             )
-          : allocations[item.code]
-            ? ref(categoryCalc, `${allocations[item.code]}${n}`)
-            : '0';
+          : item.code === '2.3.1.2' && splitArp
+            ? sum([ref(categoryCalc, `I${n}`), ref(categoryCalc, `R${n}`)])
+            : allocations[item.code]
+              ? ref(categoryCalc, `${allocations[item.code]}${n}`)
+              : '0';
         set(
           statement.getCell(`${col}${row}`),
           formula,

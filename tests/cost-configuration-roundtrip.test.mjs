@@ -55,13 +55,20 @@ test('saved allowance, HQ travel, annual quantities, row order and groups surviv
           airfarePerTrip: 750,
           trips: 3,
         },
+        manualCosts: { splitArpLabour: true },
       },
     });
     const initial = repository.get(id).workspace.costRows;
     const order = initial.map((row) => row.id).reverse();
-    const edited = initial[0];
+    const remoteHq = initial.find((row) =>
+      snapshot.resourceTypes.some(
+        (resource) => resource.id === row.reTypeId && resource.pool === 'HQ',
+      ),
+    );
+    const edited = initial.find((row) => row.id !== remoteHq.id);
     update('rows', {
       upsert: [
+        { id: remoteHq.id, hqTravelExcluded: true },
         {
           id: edited.id,
           groupName: 'Network Design',
@@ -80,6 +87,11 @@ test('saved allowance, HQ travel, annual quantities, row order and groups surviv
     assert.deepEqual(saved.rateSettings.allowancePools, ['LOCAL', 'HQ']);
     assert.equal(saved.travelSettings.enabled, true);
     assert.equal(saved.travelSettings.airfarePerTrip, 750);
+    assert.equal(saved.manualCosts.splitArpLabour, true);
+    assert.equal(
+      saved.costRows.find((row) => row.id === remoteHq.id).hqTravelExcluded,
+      true,
+    );
     assert.deepEqual(
       saved.costRows.map((row) => row.id),
       order,

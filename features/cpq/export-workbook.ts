@@ -89,7 +89,9 @@ export async function buildCpqWorkbook(archive: CpqArchive) {
   baseline.addRow([]);
   baseline.addRow(['Manual cost / 手工成本', 'Amount']);
   Object.entries(archive.costBaseline.manualCosts)
-    .filter(([key]) => key !== 'categoryRiskWeights')
+    .filter(
+      ([key]) => key !== 'categoryRiskWeights' && key !== 'splitArpLabour',
+    )
     .forEach(([key, amount]) => baseline.addRow([key, amount]));
   const rates = archive.costBaseline.resourceTypes || [];
   const travel = getHQTravelSummary(
