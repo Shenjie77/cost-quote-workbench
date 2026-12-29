@@ -43,7 +43,7 @@ export function ProjectFollowUps({
   );
   const [query, setQuery] = useState(initialPreview?.query ?? '');
   const [selectedId, setSelectedId] = useState(initialPreview?.projectId ?? '');
-  const [showDetails, setShowDetails] = useState(
+  const [detailsOpen, setShowDetails] = useState(
     initialPreview?.showDetails ?? false,
   );
   const preview = useRef<HTMLElement>(null);
@@ -58,6 +58,9 @@ export function ProjectFollowUps({
   const selected =
     visible.find((row) => row.project.id === selectedId) || visible[0];
   const projectId = selected?.project.id;
+  // A finished project may leave the filter. On mobile return to the queue
+  // instead of silently displaying another project's controls.
+  const showDetails = detailsOpen && selectedId === projectId;
   const nodeCode = selected?.lead?.code;
   useEffect(() => {
     onPreviewChange?.({ projectId, nodeCode, filter, query, showDetails });
@@ -250,6 +253,11 @@ export function ProjectFollowUps({
               key={selected.project.id}
               row={selected}
               {...actions}
+              onTask={(project, nodeCode) => {
+                // Keep the preview pinned even when saving changes the queue order.
+                setSelectedId(project.id);
+                actions.onTask(project, nodeCode);
+              }}
             />
           </Surface>
         </div>

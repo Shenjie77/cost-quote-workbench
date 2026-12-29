@@ -59,6 +59,10 @@ const { buildWorkflowDistribution } =
   await import('../features/overview/workflow-distribution.ts');
 const { todayProjects, todayFilters } =
   await import('../features/overview/today-projects.ts');
+const { currentTodayTask } =
+  await import('../features/overview/today-task-dialog.tsx');
+const { workflowTaskRequest, WorkflowTaskFields } =
+  await import('../features/projects/workflow-task-fields.tsx');
 const { buildDailyDigest } = await import('../features/agent/digest-domain.ts');
 const { AgentView } = await import('../features/agent/agent-view.tsx');
 const { projects } = await import('../features/projects/demo-data.ts');
@@ -113,6 +117,7 @@ const props = (project) => ({
   onOpenCost: noop,
   onOpenQuote: noop,
   onTrackWorkflow: noop,
+  onSaveTask: noop,
 });
 
 test('Today shows one queue row per project with parallel actions inside one current stage', () => {
@@ -132,7 +137,132 @@ test('Today shows one queue row per project with parallel actions inside one cur
   assert.match(html, /待跟进项目[\s\S]*?<strong>1<\/strong>/);
   assert.match(html, /更新流程节点 Parallel Delivery · URGENT 项/);
   assert.match(html, /更新流程节点 Parallel Delivery · NORMAL 项/);
+  assert.equal((html.match(/处理任务<\/button>/g) || []).length, 2);
+  assert.match(html, /打开流程/);
   assert.doesNotMatch(html, /更新流程节点 Parallel Delivery · MUTED 项/);
+});
+
+test('Today edits the selected parallel node using fresh values, with no implicit completion', () => {
+  const project = p();
+  const task = { project, nodeCode: 'URGENT' };
+  const workspace = {
+    project: { id: project.id },
+    workflowEngineVersion: 1,
+    workflowVersion: 'V2',
+    activeVersion: 'V1',
+    currentWorkflowStepCode: 'NORMAL',
+    processSteps: [
+      step('NORMAL', { parallelGroup: 'Review' }),
+      step('URGENT', {
+        parallelGroup: 'Review',
+        owner: 'New owner',
+        required: true,
+        requiredFields: ['Reference'],
+        fieldValues: { Reference: 'Existing', Retired: 'Old' },
+      }),
+    ],
+  };
+  const before = structuredClone(workspace);
+  const { step: selected, draft } = currentTodayTask(task, workspace);
+  assert.equal(selected.code, 'URGENT');
+  assert.equal(draft.owner, 'New owner');
+  assert.equal(draft.confirmed, false);
+  assert.deepEqual(draft.fields, { Reference: 'Existing' });
+  draft.fields.Reference = '';
+  draft.note = 'Waiting';
+  const html = renderToStaticMarkup(
+    React.createElement(WorkflowTaskFields, {
+      step: selected,
+      value: draft,
+      onChange: noop,
+      onAction: noop,
+      label: (en, zh) => zh || en,
+      dialogActions: React.createElement('span', null, '取消'),
+    }),
+  );
+  const footer = html.slice(html.indexOf('data-slot="dialog-footer"'));
+  assert.ok(
+    html.indexOf('进度备注') < html.indexOf('data-slot="dialog-footer"'),
+  );
+  assert.match(footer, /取消.*保存进度.*disabled.*完成节点/);
+  assert.doesNotMatch(footer.slice(0, footer.indexOf('保存进度')), /disabled/);
+  assert.deepEqual(workflowTaskRequest(selected, draft, 'update'), {
+    action: 'update',
+    nodeCode: 'URGENT',
+    note: 'Waiting',
+    owner: 'New owner',
+    followUpDate: '',
+    fields: { Reference: '' },
+  });
+  draft.reason = '  Customer request  ';
+  draft.followUpDate = '2027-01-04';
+  const pause = workflowTaskRequest(selected, draft, 'pause');
+  assert.equal(pause.reason, 'Customer request');
+  assert.equal(pause.followUpDate, '2027-01-04');
+  assert.equal(pause.confirmed, undefined);
+  assert.deepEqual(workspace, before);
+});
+
+test('Today refuses removed, future, held, terminal or different-round tasks without redirecting to a peer', () => {
+  const project = p();
+  const task = { project, nodeCode: 'URGENT' };
+  const workspace = {
+    project: { id: project.id },
+    workflowEngineVersion: 1,
+    workflowVersion: 'V2',
+    processSteps: [step('URGENT')],
+  };
+  for (const changes of [
+    { project: { id: 'other' } },
+    { workflowVersion: 'V3' },
+    { workflowHold: { startedAt: '2026-11-01T00:00:00Z' } },
+    { processSteps: [step('NORMAL')] },
+    {
+      processSteps: [step('NORMAL'), step('URGENT', { state: 'not_started' })],
+    },
+    { processSteps: [step('URGENT', { state: 'completed' })] },
+    { processSteps: [step('URGENT', { state: 'skipped' })] },
+    {
+      processSteps: [
+        step('URGENT'),
+        step('DONE', { state: 'completed', finishesWorkflow: true }),
+      ],
+    },
+  ])
+    assert.equal(
+      currentTodayTask(task, { ...workspace, ...changes }),
+      undefined,
+    );
+  for (const state of ['not_started', 'paused', 'blocked', 'awaiting_review']) {
+    assert.equal(
+      currentTodayTask(task, {
+        ...workspace,
+        processSteps: [step('URGENT', { state })],
+      }).step.state,
+      state,
+    );
+  }
+});
+
+test('a paused current node can be resumed from All projects before the reminder date', () => {
+  const project = {
+    ...p(),
+    workflowSteps: [
+      step('NORMAL', { state: 'paused', followUpDate: '2100-01-01' }),
+    ],
+  };
+  const render = (data) =>
+    renderToStaticMarkup(
+      React.createElement(OverviewView, {
+        ...props(data),
+        initialPreview: { filter: 'all', query: '', showDetails: false },
+      }),
+    );
+  assert.match(render(project), /更新流程节点 NORMAL 项/);
+  assert.doesNotMatch(
+    render({ ...project, workflowHold: { startedAt: '2026-01-01T00:00:00Z' } }),
+    /更新流程节点/,
+  );
 });
 
 test('Today keeps the most urgent project first and previews only the selected project after a return', () => {

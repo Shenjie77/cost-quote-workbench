@@ -1,6 +1,6 @@
 import {
   ArrowUpRight,
-  ChevronRight,
+  SquarePen,
   Circle,
   CircleCheck,
   CircleDot,
@@ -22,6 +22,7 @@ import type { TodayProject } from './today-projects';
 
 export type ProjectActions = {
   onWorkflow: (project: Project, nodeCode?: string) => void;
+  onTask: (project: Project, nodeCode: string) => void;
   onCost: (project: Project) => void;
   onQuote: (project: Project) => void;
 };
@@ -59,6 +60,7 @@ export function ProjectPriority({ row }: { row: TodayProject }) {
 export function ProjectPreview({
   row,
   onWorkflow,
+  onTask,
   onCost,
   onQuote,
 }: ProjectActions & { row: TodayProject }) {
@@ -160,7 +162,10 @@ export function ProjectPreview({
                 : onWorkflow(project, item.workflowNodeId)
             }
           >
-            {label('Open task', '去处理')}
+            {item.action === 'cost'
+              ? label('Open cost', '查看成本')
+              : label('Open workflow', '打开流程')}
+            <ArrowUpRight />
           </Button>
         </Surface>
       ))}
@@ -213,7 +218,7 @@ export function ProjectPreview({
                     step={step}
                     row={row}
                     item={reminders.get(step.code)}
-                    onWorkflow={onWorkflow}
+                    onTask={onTask}
                   />
                 ))}
               </div>
@@ -229,12 +234,12 @@ function StepRow({
   row,
   step,
   item,
-  onWorkflow,
+  onTask,
 }: {
   row: TodayProject;
   step: WorkflowStep;
   item?: DigestItem;
-  onWorkflow: ProjectActions['onWorkflow'];
+  onTask: ProjectActions['onTask'];
 }) {
   const { label } = useWorkbenchLanguage();
   const { project, completed, current } = row;
@@ -346,18 +351,18 @@ function StepRow({
           </div>
         )}
       </div>
-      {item ? (
+      {active && !project.workflowHold && (item || paused) ? (
         <Button
           size="sm"
-          title={label(item.detail, item.detailZh)}
+          title={item && label(item.detail, item.detailZh)}
           aria-label={label(
-            `Open task ${item.title}`,
-            `更新流程节点 ${item.titleZh}`,
+            `Open task ${item?.title || name}`,
+            `更新流程节点 ${item?.titleZh || name}`,
           )}
-          onClick={() => onWorkflow(project, step.code)}
+          onClick={() => onTask(project, step.code)}
         >
-          {label('Open task', '去处理')}
-          <ChevronRight />
+          <SquarePen />
+          {label('Edit task', '处理任务')}
         </Button>
       ) : (
         !active && (

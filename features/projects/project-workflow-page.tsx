@@ -16,11 +16,9 @@ import {
   Text,
 } from '@/components/ui/presentation';
 import { SelectField } from '@/components/ui/select-field';
-import { Textarea } from '@/components/ui/textarea';
 import { CheckInput } from '@/components/ui/check-input';
 /** A focused project task page: one editor, persistent drafts, canonical actions. */
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { WorkbenchWorkspace } from '@/features/workbench/workspace-types';
@@ -44,6 +42,20 @@ import {
   type WorkflowActionDraft,
 } from './project-workflow-execution';
 
+import {
+  WorkflowTaskFields,
+  workflowTaskCanAdvance,
+  workflowTaskDraft,
+  workflowTaskIsDirty,
+} from './workflow-task-fields';
+
+export {
+  WorkflowTaskFields,
+  workflowTaskCanAdvance,
+  workflowTaskDraft,
+  workflowTaskIsDirty,
+};
+
 const stateLabels: Record<WorkflowState, string> = {
   not_started: 'Not Started',
   in_progress: 'In Progress',
@@ -66,39 +78,6 @@ const timeLabel = (value?: string) =>
         hour12: false,
       }).format(new Date(value))
     : 'Not set';
-
-export function workflowTaskDraft(step: WorkflowStep): WorkflowActionDraft {
-  return {
-    owner: step.owner || '',
-    note: step.note || '',
-    followUpDate: step.followUpDate || '',
-    fields: Object.fromEntries(
-      (step.requiredFields || []).map((field) => [
-        field,
-        step.fieldValues?.[field] || '',
-      ]),
-    ),
-    confirmed: false,
-    reason: '',
-  };
-}
-
-export function workflowTaskIsDirty(
-  step: WorkflowStep,
-  draft: WorkflowActionDraft,
-) {
-  const initial = workflowTaskDraft(step);
-  return (
-    draft.owner !== initial.owner ||
-    draft.note !== initial.note ||
-    draft.followUpDate !== initial.followUpDate ||
-    draft.confirmed ||
-    !!draft.reason ||
-    (step.requiredFields || []).some(
-      (field) => (draft.fields[field] || '') !== initial.fields[field],
-    )
-  );
-}
 
 /** Selection changes presentation only; it never advances the workflow. */
 export function selectWorkflowTask(
@@ -150,27 +129,6 @@ export function workflowActionDraftConflicts(
         workflowTaskIsDirty(step, drafts[step.code]),
     )
     .map((step) => step.name || step.nameZh);
-}
-
-/** Cost confirmation has its own review UI; other engine blockers disable advancement. */
-export function workflowTaskCanAdvance(
-  workspace: WorkbenchWorkspace,
-  nodeCode: string,
-) {
-  const versionCode = workspace.workflowVersion || workspace.activeVersion;
-  return (
-    workflowActionBlockers(
-      {
-        ...workspace,
-        costVersions: workspace.costVersions.map((version) =>
-          version.code === versionCode
-            ? { ...version, state: 'Confirmed' as const }
-            : version,
-        ),
-      },
-      nodeCode,
-    ).length === 0
-  );
 }
 
 /** The tick is explicit completion confirmation; server state alone controls its checked state. */
@@ -852,251 +810,6 @@ export function WorkflowTaskSelect({
       {selectedPhase?.parallel && (
         <Text as="p" tone="primary" textRole="body-small">
           {selectedPhase.name} · {selectedPhase.steps.length} parallel tasks
-        </Text>
-      )}
-    </div>
-  );
-}
-
-/** Presentational editor also exposes the exact real controls to regression tests. */
-export function WorkflowTaskFields({
-  step,
-  value,
-  onChange,
-  onAction,
-  onReset,
-  parallel = false,
-  busy = false,
-  canAdvance = true,
-  compact = false,
-}: {
-  step: WorkflowStep;
-  value: WorkflowActionDraft;
-  onChange: (value: WorkflowActionDraft) => void;
-  onAction: (action: WorkflowAction) => Promise<void>;
-  onReset: () => void;
-  parallel?: boolean;
-  busy?: boolean;
-  canAdvance?: boolean;
-  compact?: boolean;
-}) {
-  const active = workflowNodeActive(step);
-  const missingFields = (step.requiredFields || []).filter(
-    (field) => !value.fields[field]?.trim(),
-  );
-  const ownerMissing = !value.owner.trim();
-  const send = (action: WorkflowAction['action']) => {
-    if (
-      busy ||
-      ownerMissing ||
-      (['start', 'complete'].includes(action) && !canAdvance) ||
-      (action === 'complete' &&
-        (missingFields.length > 0 || (step.required && !value.confirmed)))
-    )
-      return;
-    void onAction({
-      nodeCode: step.code,
-      action,
-      owner: value.owner,
-      note: value.note,
-      followUpDate: value.followUpDate,
-      fields: Object.fromEntries(
-        (step.requiredFields || []).map((field) => [
-          field,
-          value.fields[field] || '',
-        ]),
-      ),
-      ...(action === 'complete' ? { confirmed: value.confirmed } : {}),
-    }).catch(() => {});
-  };
-  return (
-    <div className="space-y-3">
-      {/* Primary task actions stay above editable fields, while existing validation still controls completion. */}
-      <Surface as="div" variant="toolbar" className="-mx-3 -mt-3">
-        {active && (
-          <Button
-            type="button"
-            disabled={
-              busy ||
-              ownerMissing ||
-              !canAdvance ||
-              missingFields.length > 0 ||
-              (step.required && !value.confirmed)
-            }
-            onClick={() => send('complete')}
-          >
-            <Check /> Complete Step
-          </Button>
-        )}
-        {step.state === 'not_started' && (
-          <Button
-            type="button"
-            disabled={busy || ownerMissing || !canAdvance}
-            onClick={() => send('start')}
-          >
-            {parallel ? 'Start Parallel Group' : 'Start Step'} <ArrowRight />
-          </Button>
-        )}
-        {step.state === 'paused' && (
-          <Button
-            type="button"
-            disabled={busy || ownerMissing}
-            onClick={() => send('resume')}
-          >
-            Resume Step <ArrowRight />
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy || ownerMissing || !workflowTaskIsDirty(step, value)}
-          onClick={() => send('update')}
-        >
-          Save Update
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={busy || !workflowTaskIsDirty(step, value)}
-          onClick={onReset}
-        >
-          Reset Changes
-        </Button>
-      </Surface>
-      {!compact && (
-        <>
-          {' '}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Surface
-              as="label"
-              variant="field"
-              textRole="body-small"
-              className="block"
-            >
-              Owner
-              <Input
-                aria-label="Task Owner"
-                value={value.owner}
-                maxLength={200}
-                disabled={busy}
-                onChange={(event) =>
-                  onChange({ ...value, owner: event.target.value })
-                }
-              />
-            </Surface>
-            <Surface
-              as="label"
-              variant="field"
-              textRole="body-small"
-              className="block"
-            >
-              {step.state === 'paused'
-                ? 'Planned Resume Date'
-                : 'Next Follow-up'}
-              <Input
-                aria-label="Task Follow-up"
-                type="date"
-                value={value.followUpDate}
-                disabled={busy}
-                onChange={(event) =>
-                  onChange({ ...value, followUpDate: event.target.value })
-                }
-              />
-            </Surface>
-          </div>
-        </>
-      )}
-      {(step.requiredFields || []).length > 0 && (
-        <Surface as="div" variant="body" className="space-y-2">
-          <Text as="p" textRole="body-small">
-            Required to Complete
-          </Text>
-          {(step.requiredFields || []).map((field) => (
-            <Surface
-              key={field}
-              as="label"
-              variant="field"
-              textRole="body-small"
-              className="block"
-            >
-              {field}
-              <Input
-                aria-label={`Task Information: ${field}`}
-                value={value.fields[field] || ''}
-                maxLength={10000}
-                disabled={busy}
-                onChange={(event) =>
-                  onChange({
-                    ...value,
-                    fields: { ...value.fields, [field]: event.target.value },
-                  })
-                }
-              />
-            </Surface>
-          ))}
-        </Surface>
-      )}
-      {!compact && (
-        <>
-          {' '}
-          <Surface
-            as="label"
-            variant="field"
-            textRole="body-small"
-            className="block"
-          >
-            Progress Note
-            <Textarea
-              aria-label="Task Progress Note"
-              rows={3}
-              maxLength={10000}
-              value={value.note}
-              disabled={busy}
-              placeholder="Record the latest progress, decision, or company-platform reference."
-              className="w-full resize-y"
-              onChange={(event) =>
-                onChange({ ...value, note: event.target.value })
-              }
-            />
-          </Surface>
-        </>
-      )}
-      {active && step.required && (
-        <Surface
-          as="label"
-          variant="inline-field"
-          textRole="body-small"
-          className="flex items-start"
-        >
-          <CheckInput
-            type="checkbox"
-            aria-label="Confirm Task Completion"
-            className="mt-1"
-            checked={value.confirmed}
-            disabled={busy}
-            onChange={(event) =>
-              onChange({ ...value, confirmed: event.target.checked })
-            }
-          />
-          <span>
-            I have checked the company platform and confirm this step is
-            complete and the information above is accurate.
-          </span>
-        </Surface>
-      )}
-
-      {active &&
-        (missingFields.length > 0 || (step.required && !value.confirmed)) && (
-          <Text as="p" tone="muted" textRole="body-small">
-            Save progress at any time. To complete, fill the required
-            information
-            {step.required ? ' and check the confirmation above' : ''}.
-          </Text>
-        )}
-      {step.state === 'not_started' && parallel && (
-        <Text as="p" tone="muted" textRole="body-small">
-          Starting this step also starts the other pending steps in this
-          parallel group. Each task keeps its own owner and deadline.
         </Text>
       )}
     </div>

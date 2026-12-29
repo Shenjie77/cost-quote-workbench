@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/presentation';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarDays, Plus } from 'lucide-react';
+import { CalendarDays, Plus, SquarePen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -33,6 +33,11 @@ import {
   isDigestProjectCompleted,
 } from '@/features/agent/digest-domain';
 import { ProjectFollowUps, type TodayPreviewProps } from './project-follow-ups';
+import {
+  TodayTaskDialog,
+  type SaveTodayTask,
+  type TodayTask,
+} from './today-task-dialog';
 import { ProjectTable } from '@/features/projects/project-table';
 import {
   buildWorkflowDistribution,
@@ -57,6 +62,8 @@ export function OverviewView({
   onOpenCost,
   onOpenQuote,
   onTrackWorkflow,
+  onSaveTask,
+  confirmingCost = false,
   initialPreview,
   onPreviewChange,
   workflowDefinitions,
@@ -76,8 +83,11 @@ export function OverviewView({
   onStatusChange?: (project: Project, status: ProjectStatus) => void;
   onWorkflowChange?: (project: Project, workflowCode: string) => void;
   onTrackWorkflow?: (project: Project, nodeCode?: string) => void;
+  onSaveTask: SaveTodayTask;
+  confirmingCost?: boolean;
 }) {
   const { label } = useWorkbenchLanguage();
+  const [task, setTask] = useState<TodayTask>();
   const [workflowFilter, setWorkflowFilter] = useState('all');
   const [pendingWorkflowCode, setPendingWorkflowCode] = useState<string | null>(
     null,
@@ -111,14 +121,17 @@ export function OverviewView({
           ),
         );
 
-  /** Close the chooser before opening the existing project/node operation route. */
-  const openWorkflowTask = (project: Project, nodeCode?: string) => {
-    setPendingWorkflowCode(null);
+  const openWorkflow = (project: Project, nodeCode?: string) => {
     if (onTrackWorkflow) onTrackWorkflow(project, nodeCode);
     else {
       onSelectProject(project);
       setView('project');
     }
+  };
+
+  const openWorkflowTask = (project: Project, nodeCode: string) => {
+    setPendingWorkflowCode(null);
+    setTask({ project, nodeCode });
   };
 
   /** Resolve the tile's recorded pending membership without changing project state. */
@@ -201,7 +214,8 @@ export function OverviewView({
         items={digest.items}
         initialPreview={initialPreview}
         onPreviewChange={onPreviewChange}
-        onWorkflow={openWorkflowTask}
+        onWorkflow={openWorkflow}
+        onTask={openWorkflowTask}
         onCost={onOpenCost}
         onQuote={onOpenQuote}
       />
@@ -337,10 +351,19 @@ export function OverviewView({
               entry={pendingWorkflow}
               projects={projects}
               onOpenTask={openWorkflowTask}
+              label={label}
             />
           )}
         </DialogContent>
       </Dialog>
+      {task && (
+        <TodayTaskDialog
+          task={task}
+          onSave={onSaveTask}
+          confirmingCost={confirmingCost}
+          onClose={() => setTask(undefined)}
+        />
+      )}
     </Surface>
   );
 }
@@ -421,10 +444,12 @@ export function WorkflowPendingTaskList({
   entry,
   projects,
   onOpenTask,
+  label = (en) => en,
 }: {
   entry: ReturnType<typeof buildWorkflowDistribution>['nodes'][number];
   projects: Project[];
   onOpenTask: (project: Project, nodeCode: string) => void;
+  label?: (en: string, zh?: string) => string;
 }) {
   const pendingProjects = pendingWorkflowProjects(entry, projects);
   return (
@@ -471,10 +496,13 @@ export function WorkflowPendingTaskList({
                 type="button"
                 variant="outline"
                 size="sm"
-                aria-label={`Open task ${project.name} · ${entry.step.name || entry.step.nameZh}`}
+                aria-label={label(
+                  `Open task ${project.name} · ${entry.step.name || entry.step.nameZh}`,
+                  `更新流程节点 ${project.name} · ${entry.step.nameZh || entry.step.name}`,
+                )}
                 onClick={() => onOpenTask(project, entry.step.code)}
               >
-                Open task <ArrowRight className="size-4" />
+                <SquarePen /> {label('Edit task', '处理任务')}
               </Button>
             </Surface>
           );

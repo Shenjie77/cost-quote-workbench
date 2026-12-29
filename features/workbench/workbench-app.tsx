@@ -2094,32 +2094,64 @@ function ProjectSessionApp({
   /** Validate fresh workflow evidence, confirm costs when required, and save one audited action. */
   const handleWorkflowAction = async (
     action: WorkflowAction,
+    reviewed?: WorkbenchWorkspace,
   ): Promise<void> => {
-    if (!workflowTarget || workflowSaving)
-      throw new Error('Another workflow operation is in progress.');
-    const target = workflowTarget;
+    // Today reviews a single persisted task without switching the active cost editor.
+    const target = reviewed ?? workflowTarget?.workspace;
+    if (
+      !target ||
+      !isReady ||
+      switchingRef.current ||
+      versionTransitionRef.current ||
+      workflowOpeningRef.current ||
+      workflowSaving
+    )
+      throw new Error(
+        label(
+          'Another workflow operation is in progress.',
+          '正在处理其他操作，请稍后重试。',
+        ),
+      );
     const targetId = target.project.id;
+    if (
+      reviewed &&
+      workflowTarget?.project.id === targetId &&
+      workflowDirtyRef.current
+    )
+      throw new Error(
+        label(
+          'Save or reset the unsaved changes in this project’s workflow first.',
+          '此项目在完整流程中有未保存的修改，请先保存或重置。',
+        ),
+      );
     const active = targetId === activeProjectId;
     setWorkflowSaving(true);
-    setWorkflowError('');
+    if (!reviewed) setWorkflowError('');
     try {
       if (active && !(await saveNow()))
         throw new Error(
-          'Save the current cost edits or resolve their conflict first.',
+          label(
+            'Save the current cost edits or resolve their conflict first.',
+            '请先保存成本修改或解决保存冲突。',
+          ),
         );
       let record = await getLocalWorkspace(targetId);
       if (!record)
         throw new Error(
-          'This project no longer exists. Refresh the project list.',
+          label(
+            'This project no longer exists. Refresh the project list.',
+            '项目已不存在，请刷新项目列表。',
+          ),
         );
-      const expectedWorkflow = workflowConfirmationFingerprint(
-        target.workspace,
-      );
+      const expectedWorkflow = workflowConfirmationFingerprint(target);
       if (
         workflowConfirmationFingerprint(record.workspace) !== expectedWorkflow
       )
         throw new Error(
-          'The workflow has changed. Use Refresh to review it before making updates.',
+          label(
+            'The workflow has changed. Refresh and review it before making updates.',
+            '流程已变更，请重新加载并核对最新进度。',
+          ),
         );
       const { versionCode: code, needsCostConfirmation: needsCost } =
         preflightWorkflowAction(record.workspace, action);
@@ -2127,12 +2159,18 @@ function ProjectSessionApp({
         const ok = await requestCostConfirmation(
           record.workspace,
           code,
-          'Confirm this cost version before proceeding with the workflow task',
+          label(
+            'Confirm this cost version before proceeding with the workflow task',
+            '请确认本轮成本后继续处理任务',
+          ),
           (fresh) => fresh,
         );
         if (!ok)
           throw new Error(
-            'Cost confirmation was cancelled. No workflow changes were saved.',
+            label(
+              'Cost confirmation was cancelled. No workflow changes were saved.',
+              '已取消成本确认，流程未变更。',
+            ),
           );
         record = await getLocalWorkspace(targetId);
         if (!record) throw new Error('This project no longer exists.');
@@ -2173,13 +2211,17 @@ function ProjectSessionApp({
               : current,
           );
           setNotice(
-            action.action === 'hold_project'
-              ? 'Project is on hold. Workflow monitoring and reminders are paused.'
-              : action.action === 'resume_project'
-                ? 'Project resumed. Workflow monitoring is active again.'
-                : saved.workspace.projectStatus === 'completed'
-                  ? 'Quotation completed. Follow-up reminders for this round have stopped.'
-                  : 'Workflow task and follow-up records updated.',
+            reviewed
+              ? label('Task saved', '任务已保存') +
+                  ' · ' +
+                  saved.workspace.project.name
+              : action.action === 'hold_project'
+                ? 'Project is on hold. Workflow monitoring and reminders are paused.'
+                : action.action === 'resume_project'
+                  ? 'Project resumed. Workflow monitoring is active again.'
+                  : saved.workspace.projectStatus === 'completed'
+                    ? 'Quotation completed. Follow-up reminders for this round have stopped.'
+                    : 'Workflow task and follow-up records updated.',
           );
         },
         onFailure: (error) => {
@@ -2196,11 +2238,12 @@ function ProjectSessionApp({
           new Error('Another save is in progress. Please try again shortly.')
         );
     } catch (error) {
-      setWorkflowError(
-        error instanceof Error
-          ? error.message
-          : 'Unable to update the workflow task.',
-      );
+      if (!reviewed)
+        setWorkflowError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to update the workflow task.',
+        );
       throw error;
     } finally {
       setWorkflowSaving(false);
@@ -2423,6 +2466,8 @@ function ProjectSessionApp({
         onOpenCost={(project) => openProjectModule(project, 'cost')}
         onOpenQuote={(project) => openProjectModule(project, 'quote')}
         onTrackWorkflow={openProjectWorkflow}
+        onSaveTask={handleWorkflowAction}
+        confirmingCost={!!costConfirmation}
       />
     );
   else if (
