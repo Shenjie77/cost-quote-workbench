@@ -103,7 +103,7 @@ export type DigestItem = {
   urgency?: 'normal' | 'immediate' | 'urgent';
 };
 
-const formatWorkflowDeadline = (value?: string) => {
+export const formatWorkflowDeadline = (value?: string) => {
   if (!value || !Number.isFinite(Date.parse(value))) return '';
   return new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Singapore',

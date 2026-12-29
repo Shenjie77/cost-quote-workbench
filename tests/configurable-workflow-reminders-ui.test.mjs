@@ -57,6 +57,9 @@ const {
 } = await import('../features/overview/overview-view.tsx');
 const { buildWorkflowDistribution } =
   await import('../features/overview/workflow-distribution.ts');
+const { todayProjects, todayFilters } =
+  await import('../features/overview/today-projects.ts');
+const { buildDailyDigest } = await import('../features/agent/digest-domain.ts');
 const { AgentView } = await import('../features/agent/agent-view.tsx');
 const { projects } = await import('../features/projects/demo-data.ts');
 hooks.deregister();
@@ -112,18 +115,111 @@ const props = (project) => ({
   onTrackWorkflow: noop,
 });
 
-test('Today counts parallel tasks once per project and exposes both tasks in the worksheet', () => {
+test('Today shows one queue row per project with parallel actions inside one current stage', () => {
+  const project = p();
+  for (const node of project.workflowSteps) node.parallelGroup = 'Review';
   const html = renderToStaticMarkup(
-    React.createElement(OverviewView, props(p())),
+    React.createElement(OverviewView, props(project)),
   );
   assert.equal(
     (html.match(/data-follow-up-project="PARALLEL-UI"/g) || []).length,
-    2,
+    1,
   );
+  assert.equal((html.match(/aria-current="step"/g) || []).length, 1);
+  assert.match(html, /2 项待办/);
+  assert.match(html, /第 1 \/ 1 阶段/);
+  assert.match(html, /提醒已关闭/);
   assert.match(html, /待跟进项目[\s\S]*?<strong>1<\/strong>/);
   assert.match(html, /更新流程节点 Parallel Delivery · URGENT 项/);
   assert.match(html, /更新流程节点 Parallel Delivery · NORMAL 项/);
   assert.doesNotMatch(html, /更新流程节点 Parallel Delivery · MUTED 项/);
+});
+
+test('Today keeps the most urgent project first and previews only the selected project after a return', () => {
+  const urgent = p();
+  const ready = {
+    ...p(),
+    id: 'ready',
+    name: 'Next project',
+    workflowSteps: [
+      step('PAST', { state: 'skipped' }),
+      step('NEXT', { state: 'not_started', owner: 'Alice' }),
+      step('LATER', { state: 'not_started' }),
+    ],
+  };
+  const page = { ...props(ready), projects: [ready, urgent] };
+  const render = (initialPreview) =>
+    renderToStaticMarkup(
+      React.createElement(OverviewView, { ...page, initialPreview }),
+    );
+  const first = render();
+  assert.ok(
+    first.indexOf('data-follow-up-project="PARALLEL-UI"') <
+      first.indexOf('data-follow-up-project="ready"'),
+  );
+  assert.match(first, /更新流程节点 Parallel Delivery · URGENT 项/);
+  assert.doesNotMatch(first, /更新流程节点 Next project/);
+  const returned = render({
+    projectId: ready.id,
+    filter: 'ready',
+    query: 'Next project',
+  });
+  assert.equal((returned.match(/data-follow-up-project=/g) || []).length, 1);
+  assert.match(returned, /更新流程节点 Next project · NEXT 项/);
+  assert.match(returned, /第 2 \/ 3 阶段/);
+  assert.match(returned, /已跳过/);
+  assert.match(returned, /Alice/);
+  assert.match(returned, /data-workflow-step="LATER"/);
+  assert.doesNotMatch(
+    returned,
+    /更新流程节点 Parallel Delivery|更新流程节点 Next project · LATER 项/,
+  );
+});
+
+test('Today filters project groups without dropping parallel peers or turning inactive steps into reminders', () => {
+  const active = p();
+  active.workflowSteps[0].dueAt = '2026-12-29T14:00:00Z';
+  const paused = {
+    ...p(),
+    id: 'paused',
+    workflowSteps: [
+      step('WAIT', { state: 'paused', followUpDate: '2027-01-10' }),
+    ],
+  };
+  const held = {
+    ...p(),
+    id: 'held',
+    workflowHold: { startedAt: '2026-12-28T12:00:00Z' },
+  };
+  const done = {
+    ...p(),
+    id: 'done',
+    workflowSteps: [
+      step('FINISH', { state: 'completed', finishesWorkflow: true }),
+    ],
+  };
+  const portfolio = [paused, held, done, active];
+  const before = structuredClone(portfolio);
+  const digest = buildDailyDigest(
+    portfolio.map((project) => ({ ...project, projectId: project.id })),
+    [],
+    undefined,
+    '2026-12-29T05:00:00Z',
+  );
+  const rows = todayProjects(portfolio, digest.items);
+  for (const filter of ['pending', 'urgent', 'today']) {
+    assert.deepEqual(
+      rows.filter(todayFilters[filter]).map((row) => row.project.id),
+      [active.id],
+    );
+  }
+  assert.equal(rows[0].lead.code, 'URGENT');
+  assert.equal(rows[0].reminders.size, 2);
+  assert.equal(rows.filter(todayFilters.ready).length, 0);
+  assert.equal(rows.filter(todayFilters.all).length, 4);
+  assert.equal(rows.find((row) => row.project === held).current.length, 3);
+  assert.equal(rows.find((row) => row.project === done).completed, true);
+  assert.deepEqual(portfolio, before);
 });
 
 test('Agent displays normal, immediate and urgent groups without resurrecting old cost exceptions', () => {

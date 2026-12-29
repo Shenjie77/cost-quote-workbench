@@ -46,6 +46,7 @@ export function Text<T extends React.ElementType = 'span'>({
 }
 
 export type SurfaceVariant =
+  | 'timeline-step'
   | 'worksheet-toolbar'
   | 'worksheet-footer'
   | 'worksheet-metrics'

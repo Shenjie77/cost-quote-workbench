@@ -183,6 +183,27 @@
   .ui-surface[data-variant='list'] > * + * {
     border-top: var(--border-width) solid var(--border);
   }
+  /* A continuous rail connects the leading status icons of ordered steps. */
+  .ui-surface[data-variant='timeline-step'] {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--space-5) minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+  }
+  .ui-surface[data-variant='timeline-step']:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--space-4) + var(--space-5) / 2 - var(--border-width));
+    top: calc(var(--space-2) + var(--space-5));
+    bottom: calc(-1 * var(--space-2));
+    width: var(--focus-width);
+    background: var(--border);
+    z-index: 1;
+  }
+  .ui-surface[data-variant='timeline-step'][aria-current='step'] {
+    background: var(--accent);
+  }
   .ui-surface:is(
       [data-variant='notice'],
       [data-variant='inset']

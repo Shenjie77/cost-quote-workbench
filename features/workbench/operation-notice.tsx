@@ -28,14 +28,14 @@ export function OperationNotice({
       as="output"
       variant="panel"
       padded
-      tone="inverse"
+      tone="default"
       textRole="body-small"
       className="fixed right-4 bottom-4 z-[70] flex w-fit max-w-[min(440px,calc(100vw-32px))] items-start gap-3"
     >
       <Text
         aria-hidden="true"
         as={CircleAlert}
-        tone="inverse"
+        tone="primary"
         className="mt-1 size-4 shrink-0"
       />
       <span className="min-w-0 whitespace-pre-wrap break-words">{message}</span>

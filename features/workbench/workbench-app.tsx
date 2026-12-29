@@ -164,6 +164,7 @@ import type {
   QuoteMasterDataTab,
 } from '@/features/master-data/navigation';
 import { OverviewView } from '@/features/overview/overview-view';
+import type { TodayPreview } from '@/features/overview/project-follow-ups';
 import { initialProcessSteps } from '@/features/projects/demo-data';
 import type {
   Project,
@@ -476,6 +477,7 @@ function ProjectSessionApp({
     [activeProject],
   );
   const [activeView, setActiveView] = useState<ViewKey>(initialNavigation.view);
+  const [todayPreview, setTodayPreview] = useState<TodayPreview>();
   const [fileBrowserLocation, setFileBrowserLocation] = useState({
     path: '',
     visit: 0,
@@ -1780,6 +1782,32 @@ function ProjectSessionApp({
     navigate('master-data');
   };
 
+  /** The menu targets the project being previewed, using the usual save guard
+   * only when the user actually leaves Today for a project workspace. */
+  const navigateFromMenu = (view: ViewKey) => {
+    const preview =
+      activeView === 'overview' && todayPreview?.projectId
+        ? portfolioProjects.find(
+            (project) => project.id === todayPreview.projectId,
+          )
+        : undefined;
+    if (preview && view === 'workflow') {
+      void openProjectWorkflow(preview, todayPreview?.nodeCode);
+      return;
+    }
+    if (
+      preview &&
+      preview.id !== activeProjectId &&
+      ['cost', 'quote', 'cpq', 'maintenance', 'files'].includes(view)
+    ) {
+      void selectProject(preview).then((ok) => {
+        if (ok) navigate(view);
+      });
+      return;
+    }
+    navigate(view);
+  };
+
   /** Open a dedicated workflow page while keeping the cost editor and its drafts intact. */
   const openProjectWorkflow = async (
     project: Project,
@@ -2382,6 +2410,8 @@ function ProjectSessionApp({
   if (activeView === 'overview')
     content = (
       <OverviewView
+        initialPreview={todayPreview}
+        onPreviewChange={setTodayPreview}
         workflowDefinitions={publishedWorkflow.record?.items}
         workflowDefinitionRevision={publishedWorkflow.record?.revision}
         workflowDefinitionError={publishedWorkflow.error}
@@ -2787,9 +2817,9 @@ function ProjectSessionApp({
         onCostView={(next) => {
           if (archiveBusyRef.current) return;
           setCostView(next);
-          navigate('cost');
+          navigateFromMenu('cost');
         }}
-        onNavigate={navigate}
+        onNavigate={navigateFromMenu}
         onDownloadBackup={downloadWorkspaceBackup}
       />
       <div className="wb-shell-main">
@@ -2807,10 +2837,16 @@ function ProjectSessionApp({
               >
                 {mobileNavOpen ? <X /> : <Menu />}
               </Button>
-              <Text tone="muted" textRole="body-small">
+              <Text
+                tone="muted"
+                textRole="body-small"
+                className="hidden sm:inline"
+              >
                 {label('Workbench', '工作平台')}
               </Text>
-              <Text tone="muted">/</Text>
+              <Text tone="muted" className="hidden sm:inline">
+                /
+              </Text>
               <Text textRole="h3" className="truncate">
                 {label(title.title, title.titleZh)}
               </Text>
@@ -2862,6 +2898,7 @@ function ProjectSessionApp({
           <Surface
             as="div"
             variant="project-strip"
+            hidden={activeView === 'overview'}
             aria-label="Current project"
           >
             <Text tone="muted">{label('Project', '项目')}</Text>
@@ -2966,7 +3003,7 @@ function ProjectSessionApp({
                   onClick={() => {
                     if (archiveBusyRef.current) return;
                     if (item.costView) setCostView(item.costView);
-                    navigate(item.view);
+                    navigateFromMenu(item.view);
                   }}
                   aria-current={activeView === item.view ? 'page' : undefined}
                 >

@@ -12,6 +12,7 @@ const buttonVariants = cva('ui-button', {
       secondary: 'ui-button-secondary',
       ghost: 'ui-button-ghost',
       navigation: 'ui-button-navigation',
+      'list-row': 'ui-button-list-row',
       destructive: 'ui-button-destructive',
       link: 'ui-button-link',
     },

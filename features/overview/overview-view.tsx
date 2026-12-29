@@ -1,11 +1,4 @@
-import {
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody,
-  TableCell,
-} from '@/components/ui/table';
+/** Today workspace derived entirely from persisted portfolio and review data. */
 import { useWorkbenchLanguage } from '../workbench/workbench-language';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -14,10 +7,9 @@ import {
   Disclosure,
   DisclosureSummary,
 } from '@/components/ui/presentation';
-/** Today workspace derived entirely from persisted portfolio and review data. */
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CalendarDays, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -37,10 +29,10 @@ import { workflowStateLabels } from '@/features/projects/workflow-constants';
 import { SectionHeading } from '@/components/workbench/section-heading';
 import {
   buildDailyDigest,
-  groupDigestItemsByProject,
   normalizeDigestDate,
   isDigestProjectCompleted,
 } from '@/features/agent/digest-domain';
+import { ProjectFollowUps, type TodayPreviewProps } from './project-follow-ups';
 import { ProjectTable } from '@/features/projects/project-table';
 import {
   buildWorkflowDistribution,
@@ -60,14 +52,17 @@ export function OverviewView({
   projects,
   reviews,
   setView,
+  setPanel,
   onSelectProject,
   onOpenCost,
   onOpenQuote,
   onTrackWorkflow,
+  initialPreview,
+  onPreviewChange,
   workflowDefinitions,
   workflowDefinitionRevision,
   workflowDefinitionError,
-}: {
+}: TodayPreviewProps & {
   workflowDefinitions?: WorkflowStep[];
   workflowDefinitionRevision?: number;
   workflowDefinitionError?: string;
@@ -117,7 +112,7 @@ export function OverviewView({
         );
 
   /** Close the chooser before opening the existing project/node operation route. */
-  const openWorkflowTask = (project: Project, nodeCode: string) => {
+  const openWorkflowTask = (project: Project, nodeCode?: string) => {
     setPendingWorkflowCode(null);
     if (onTrackWorkflow) onTrackWorkflow(project, nodeCode);
     else {
@@ -164,7 +159,6 @@ export function OverviewView({
       ),
     [now, projects, reviews],
   );
-  const followUpProjects = groupDigestItemsByProject(digest.items);
   const portfolioCost = projects.reduce(
     (sum, project) => sum + Number(project.totalCost || 0),
     0,
@@ -174,167 +168,50 @@ export function OverviewView({
     <Surface variant="page">
       <SectionHeading
         variant="page"
-        title="Today"
-        titleZh="今日工作"
-        description="Handle what needs your attention, then open a project."
-        descriptionZh="先处理需要你行动的事项，再进入项目。"
+        title="Project follow-up"
+        titleZh="项目跟进"
         action={
-          <Text tone="muted" textRole="body-small">
-            {digest.asOf}
-          </Text>
+          <>
+            <Text
+              tone="muted"
+              textRole="body-small"
+              className="mr-2 flex items-center gap-2"
+            >
+              <CalendarDays aria-hidden="true" className="size-4" />
+              <time dateTime={digest.asOf}>{digest.asOf}</time>
+            </Text>
+            <Button variant="ghost" onClick={() => setView('agent')}>
+              {label('Open full digest', '跟进摘要')}
+            </Button>
+            <Button variant="outline" onClick={() => setView('project')}>
+              {label('Project list', '项目列表')}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setPanel({ type: 'new-project' })}
+            >
+              <Plus />
+              {label('New project', '新建项目')}
+            </Button>
+          </>
         }
       />
-      <Surface variant="sheet">
-        <Surface
-          variant="toolbar"
-          className="flex flex-wrap items-center gap-6"
-        >
-          <span>
-            {label('To follow up', '待跟进')}{' '}
-            <strong>{digest.items.length}</strong>
-          </span>
-          <span>
-            {label('Projects to follow up', '待跟进项目')}{' '}
-            <strong>{followUpProjects.length}</strong>
-          </span>
-          <span>
-            {label('Cost base', '当前成本')}{' '}
-            <strong>{formatSgd(portfolioCost)}</strong>
-          </span>
-          <span className="flex-1" />
-          <Button variant="link" onClick={() => setView('project')}>
-            {label('All projects', '全部项目')} →
-          </Button>
-        </Surface>
-        <Table aria-label="Today follow-ups" className="min-w-[760px]">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{label('Needs attention', '需要处理')}</TableHead>
-              <TableHead>{label('Project', '项目')}</TableHead>
-              <TableHead>{label('Due', '截止')}</TableHead>
-              <TableHead>{label('Priority', '优先级')}</TableHead>
-              <TableHead>{label('Action', '操作')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {digest.items.map((item) => {
-              const project = projects.find((p) => p.id === item.projectId);
-              const step = project?.workflowSteps?.find(
-                (n) => n.code === item.workflowNodeId,
-              );
-              return (
-                <TableRow key={item.id} data-follow-up-project={item.projectId}>
-                  <TableCell>
-                    <Text title={label(item.detail, item.detailZh)}>
-                      {label(item.title, item.titleZh)}
-                    </Text>
-                  </TableCell>
-                  <TableCell>{project?.name || item.projectId}</TableCell>
-                  <TableCell>
-                    {step?.followUpDate || step?.dueAt?.slice(0, 10) || '—'}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      tone={
-                        item.severity === 'red'
-                          ? 'danger'
-                          : item.severity === 'amber'
-                            ? 'warning'
-                            : 'neutral'
-                      }
-                    >
-                      {item.severity === 'red'
-                        ? label('Urgent', '紧急')
-                        : item.severity === 'amber'
-                          ? label('Soon', '优先')
-                          : label('Routine', '常规')}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="link"
-                      aria-label={`更新流程节点 ${item.titleZh}`}
-                      onClick={() => {
-                        if (!project) return;
-                        if (onTrackWorkflow)
-                          onTrackWorkflow(project, item.workflowNodeId);
-                        else {
-                          onSelectProject(project);
-                          setView('project');
-                        }
-                      }}
-                    >
-                      {label('Open task', '去处理')} →
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-            {!digest.items.length && (
-              <TableRow>
-                <TableCell colSpan={5}>
-                  {label('No follow-ups due', '当前没有需要跟进的事项')}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </Surface>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Surface variant="sheet">
-          <SectionHeading title="Project shortcuts" titleZh="项目快捷入口" />
-          {projects.slice(0, 4).map((project) => (
-            <Surface
-              key={project.id}
-              variant="item"
-              className="flex items-center gap-2"
-            >
-              <Text className="min-w-0 flex-1 truncate">{project.name}</Text>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onOpenCost(project)}
-              >
-                {label('HR Cost', '人力成本')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onOpenQuote(project)}
-              >
-                {label('Quotation', '报价')}
-              </Button>
-            </Surface>
-          ))}
-        </Surface>
-        <Surface variant="sheet">
-          <SectionHeading title="Delivery checks" titleZh="交付检查" />
-          <Surface variant="item" className="flex items-center justify-between">
-            <span>{label('Pending workflow tasks', '待处理流程节点')}</span>
-            <strong>{pendingTaskCount}</strong>
-          </Surface>
-          <Surface variant="item" className="flex items-center justify-between">
-            <span>{label('Cost versions to confirm', '待确认成本版本')}</span>
-            <strong>
-              {
-                projects.filter(
-                  (p) =>
-                    p.versionState !== 'Confirmed' &&
-                    !isDigestProjectCompleted({ ...p, projectId: p.id }),
-                ).length
-              }
-            </strong>
-          </Surface>
-          <Surface variant="item">
-            <Button variant="link" onClick={() => setView('agent')}>
-              {label('Open full digest', '查看完整跟进摘要')} →
-            </Button>
-          </Surface>
-        </Surface>
-      </div>
+      <ProjectFollowUps
+        projects={projects}
+        items={digest.items}
+        initialPreview={initialPreview}
+        onPreviewChange={onPreviewChange}
+        onWorkflow={openWorkflowTask}
+        onCost={onOpenCost}
+        onQuote={onOpenQuote}
+      />
       <Disclosure>
         <DisclosureSummary>
-          {label('Workflow distribution', '全站流程分布')}
+          {label('Workflow distribution', '全站流程分布')} ·{' '}
+          {label(
+            `${pendingTaskCount} pending nodes`,
+            `${pendingTaskCount} 个待处理节点`,
+          )}
         </DisclosureSummary>{' '}
         <Surface
           as="section"
@@ -395,6 +272,22 @@ export function OverviewView({
           {label('Portfolio by workflow', '按流程筛选项目')}
         </DisclosureSummary>
         <Surface variant="toolbar">
+          <Text textRole="body-small">
+            {label('Cost base', '当前成本')} {formatSgd(portfolioCost)}
+          </Text>
+          <Text textRole="body-small">
+            {label('Cost versions to confirm', '待确认成本版本')}{' '}
+            {
+              projects.filter(
+                (project) =>
+                  project.versionState !== 'Confirmed' &&
+                  !isDigestProjectCompleted({
+                    ...project,
+                    projectId: project.id,
+                  }),
+              ).length
+            }
+          </Text>
           <Select
             value={activeWorkflowFilter}
             onValueChange={(value) => setWorkflowFilter(value || 'all')}

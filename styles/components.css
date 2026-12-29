@@ -66,6 +66,24 @@
     background: var(--sidebar-primary);
     color: var(--sidebar-primary-foreground);
   }
+  .ui-button-list-row {
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+    white-space: normal;
+    color: var(--foreground);
+    background: var(--card);
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+  .ui-button-list-row:hover {
+    background: var(--muted);
+  }
+  .ui-button-list-row[aria-pressed='true'] {
+    background: var(--accent);
+    box-shadow: inset var(--space-1) 0 var(--primary);
+  }
   .ui-button-ghost,
   .ui-button-link {
     color: var(--foreground);
