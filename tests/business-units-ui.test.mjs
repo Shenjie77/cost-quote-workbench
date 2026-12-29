@@ -57,6 +57,8 @@ const { SubcontractLinesTable } =
 const { AdditionalTravelTable } =
   await import('../features/cost/components/additional-travel-table.tsx');
 const { CostView } = await import('../features/cost/cost-view.tsx');
+const { SectionHeading, ProjectTitleContext } =
+  await import('../components/workbench/section-heading.tsx');
 const { initialResourceTypes } =
   await import('../features/master-data/demo-data.ts');
 const { initialRateSettings } = await import('../features/cost/demo-data.ts');
@@ -208,7 +210,10 @@ test('personnel, bulk, subcontract and travel inputs use the common directory wi
     [
       `${subcontract.code} business unit`,
       SubcontractLinesTable({
-        lines: [subcontract], project: true, actualYears: [2026,2027,2028,2029,2030], onDelete: noop,
+        lines: [subcontract],
+        project: true,
+        actualYears: [2026, 2027, 2028, 2029, 2030],
+        onDelete: noop,
         onChange: (value) => writes.push(['subcontract', value.bu]),
         onSave: noop,
         onClose: noop,
@@ -244,6 +249,28 @@ test('personnel, bulk, subcontract and travel inputs use the common directory wi
   assert.equal(personnel.bu, 'Retired');
   assert.equal(subcontract.bu, 'Retired');
   assert.equal(travel.bu, 'Retired');
+});
+
+test('page titles follow the project context without repeating names on sections or global pages', () => {
+  const heading = React.createElement(SectionHeading, {
+    variant: 'page',
+    title: 'Cost summary',
+  });
+  const render = (value) =>
+    renderToStaticMarkup(
+      React.createElement(
+        ProjectTitleContext.Provider,
+        { value },
+        heading,
+        React.createElement(SectionHeading, { title: 'Personnel' }),
+      ),
+    );
+  const first = render('Project A');
+  assert.match(first, /<h1[^>]*>.*Cost summary.*>Project A<.*<\/h1>/);
+  assert.doesNotMatch(first.match(/<h2.*?<\/h2>/)[0], /Project A/);
+  assert.doesNotMatch(render('Project B'), /Project A/);
+  assert.match(render('Project B'), />Project B</);
+  assert.doesNotMatch(renderToStaticMarkup(heading), /Project [AB]/);
 });
 
 test('CostView provides the saved BU directory to nested controls without altering historical rows or amounts', () => {

@@ -1,5 +1,14 @@
 import { entryGridHeader, type GuidedColumn } from './column-guide.ts';
-import { CellValueType, type ICellData } from '@univerjs/core';
+import {
+  CellValueType,
+  DataValidationErrorStyle,
+  DataValidationRenderMode,
+  DataValidationType,
+  type ICellData,
+  type ISheetDataValidationRule,
+} from '@univerjs/core';
+import { serializeListOptions } from '@univerjs/sheets';
+import { DATA_VALIDATION_PLUGIN_NAME } from '@univerjs/sheets-data-validation';
 import { ERROR_TYPE_SET, type ErrorType } from '@univerjs/engine-formula';
 import {
   tableWorkbook,
@@ -31,17 +40,60 @@ export type EntryRows = {
   values: Record<string, string | number | boolean>;
   cells: (string | number | boolean)[];
 }[];
+const MAX_INPUT_ROWS = 1000;
+
+/** These are input aids. Pasted values and saved historical values still go through the business parsers. */
+export function entryOptions(column: EntryColumn): string[] {
+  if (column.computed || column.key === 'id') return [];
+  const choices =
+    column.kind === 'boolean' ? ['TRUE', 'FALSE'] : column.options;
+  return [...new Set(choices?.filter((value) => value.trim()))];
+}
+
+/** Include dropdowns in the initial snapshot, outside the user's undo history. */
+function entryDropdowns(spec: EntrySheet): ISheetDataValidationRule[] {
+  return spec.columns.flatMap((column, index) => {
+    const options = entryOptions(column);
+    if (!options.length) return [];
+    return [
+      {
+        uid: `entry-${spec.id}-${index}`,
+        type: DataValidationType.LIST,
+        formula1: serializeListOptions(options),
+        allowBlank: true,
+        showDropDown: true,
+        showErrorMessage: false,
+        errorStyle: DataValidationErrorStyle.WARNING,
+        renderMode: DataValidationRenderMode.ARROW,
+        ranges: [
+          {
+            startColumn: index,
+            endColumn: index,
+            startRow: 1,
+            endRow: MAX_INPUT_ROWS,
+          },
+        ],
+      },
+    ];
+  });
+}
+
 export function entryWorkbook(sheets: EntrySheet[]): CalculationDocument {
   const workbook = tableWorkbook('Bulk Entry', []);
   workbook.sheetOrder = [];
   workbook.sheets = {};
+  const dropdowns: Record<string, ISheetDataValidationRule[]> = {};
   for (const spec of sheets) {
+    const rules = entryDropdowns(spec);
+    if (rules.length) dropdowns[spec.id] = rules;
     const sheet = tableWorkbook(spec.name, [
       spec.columns.map(entryGridHeader),
       ...(spec.rows ?? []).map((row) =>
         spec.columns.map((column) => {
           const value = row[column.key] ?? '';
-          return typeof value === 'boolean' ? String(value) : value;
+          return typeof value === 'boolean'
+            ? String(value).toUpperCase()
+            : value;
         }),
       ),
     ]).sheets!.calculation;
@@ -58,7 +110,7 @@ export function entryWorkbook(sheets: EntrySheet[]): CalculationDocument {
       ...sheet,
       id: spec.id,
       name: spec.name.slice(0, 31),
-      rowCount: 1002,
+      rowCount: MAX_INPUT_ROWS + 2,
       rowData: { 0: { h: 56 } },
       columnCount: Math.max(spec.columns.length, 12),
       columnData: Object.fromEntries(
@@ -75,6 +127,10 @@ export function entryWorkbook(sheets: EntrySheet[]): CalculationDocument {
       ),
     };
   }
+  if (Object.keys(dropdowns).length)
+    workbook.resources = [
+      { name: DATA_VALIDATION_PLUGIN_NAME, data: JSON.stringify(dropdowns) },
+    ];
   return { workbook, basis: 'bulk-entry-v1' };
 }
 export function readEntrySheet(
@@ -111,7 +167,7 @@ export function readEntrySheet(
       (c) => c?.f || (c?.v !== undefined && c.v !== null && c.v !== ''),
     );
     if (!nonempty) continue;
-    if (r > 1000) {
+    if (r > MAX_INPUT_ROWS) {
       fail(r + 1, undefined, 'Use at most 1,000 input rows.');
       continue;
     }

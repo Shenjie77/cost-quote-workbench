@@ -11,6 +11,7 @@ import {
   workbenchDestinations,
 } from './workbench-destinations';
 import { WorkspaceHeader } from '@/components/workbench/workspace-header';
+import { ProjectTitleContext } from '@/components/workbench/section-heading';
 
 import { Surface, Text } from '@/components/ui/presentation';
 /**
@@ -3150,58 +3151,75 @@ function ProjectSessionApp({
                 hidden={activeView !== 'workflow'}
                 inert={activeView !== 'workflow'}
               >
-                <ProjectWorkflowPage
-                  onEditProject={() =>
-                    editProjectInformation(workflowTarget.project)
-                  }
-                  key={`${workflowTarget.project.id}:${workflowPageKey}`}
-                  project={workflowTarget.project}
-                  navigationRequest={workflowNavigationRequest}
-                  workspace={workflowTarget.workspace}
-                  onAction={handleWorkflowAction}
-                  announce={setNotice}
-                  onSetHold={(onHold) =>
-                    handleWorkflowAction({
-                      action: onHold ? 'hold_project' : 'resume_project',
-                    })
-                  }
-                  onSaveReferences={(meta) => saveProjectWorkflow({}, meta)}
-                  onBack={() => navigate(workflowReturnView.current)}
-                  onRefresh={refreshWorkflowPage}
-                  onOpenCost={() => {
-                    const target = workflowTarget;
-                    setRequestedCostView({
-                      projectId: target.project.id,
-                      code:
-                        target.workspace.workflowVersion ||
-                        target.workspace.activeVersion,
-                    });
-                    void selectProject(target.project).then((ok) => {
-                      if (ok) navigate('cost');
-                      else setRequestedCostView(null);
-                    });
-                  }}
-                  onFocusNode={(code) => {
-                    setWorkflowTarget((current) =>
-                      current ? { ...current, focusNodeCode: code } : current,
-                    );
-                    if (activeView === 'workflow')
-                      window.history.replaceState(
-                        { ...window.history.state, workbenchView: 'workflow' },
-                        '',
-                        workflowPageHash(workflowTarget.project.id, code),
+                <ProjectTitleContext.Provider
+                  value={workflowTarget.workspace.project.name}
+                >
+                  <ProjectWorkflowPage
+                    onEditProject={() =>
+                      editProjectInformation(workflowTarget.project)
+                    }
+                    key={`${workflowTarget.project.id}:${workflowPageKey}`}
+                    project={workflowTarget.project}
+                    navigationRequest={workflowNavigationRequest}
+                    workspace={workflowTarget.workspace}
+                    onAction={handleWorkflowAction}
+                    announce={setNotice}
+                    onSetHold={(onHold) =>
+                      handleWorkflowAction({
+                        action: onHold ? 'hold_project' : 'resume_project',
+                      })
+                    }
+                    onSaveReferences={(meta) => saveProjectWorkflow({}, meta)}
+                    onBack={() => navigate(workflowReturnView.current)}
+                    onRefresh={refreshWorkflowPage}
+                    onOpenCost={() => {
+                      const target = workflowTarget;
+                      setRequestedCostView({
+                        projectId: target.project.id,
+                        code:
+                          target.workspace.workflowVersion ||
+                          target.workspace.activeVersion,
+                      });
+                      void selectProject(target.project).then((ok) => {
+                        if (ok) navigate('cost');
+                        else setRequestedCostView(null);
+                      });
+                    }}
+                    onFocusNode={(code) => {
+                      setWorkflowTarget((current) =>
+                        current ? { ...current, focusNodeCode: code } : current,
                       );
-                  }}
-                  onDirtyChange={(dirty) => {
-                    workflowDirtyRef.current = dirty;
-                  }}
-                  focusNodeCode={workflowTarget.focusNodeCode}
-                  busy={workflowSaving || workflowLoading || !isReady}
-                  error={workflowError}
-                />
+                      if (activeView === 'workflow')
+                        window.history.replaceState(
+                          {
+                            ...window.history.state,
+                            workbenchView: 'workflow',
+                          },
+                          '',
+                          workflowPageHash(workflowTarget.project.id, code),
+                        );
+                    }}
+                    onDirtyChange={(dirty) => {
+                      workflowDirtyRef.current = dirty;
+                    }}
+                    focusNodeCode={workflowTarget.focusNodeCode}
+                    busy={workflowSaving || workflowLoading || !isReady}
+                    error={workflowError}
+                  />
+                </ProjectTitleContext.Provider>
               </div>
             )}
-            {content}
+            <ProjectTitleContext.Provider
+              value={
+                ['cost', 'quote', 'cpq', 'maintenance', 'files'].includes(
+                  activeView,
+                )
+                  ? exportProject.name
+                  : ''
+              }
+            >
+              {content}
+            </ProjectTitleContext.Provider>
           </Surface>
         </div>
         <Surface as="footer" variant="workspace-status">

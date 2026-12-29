@@ -31,6 +31,83 @@ function fill(doc, id, row, values) {
     values.map((v, c) => [c, { v, t: typeof v === 'number' ? 2 : 1 }]),
   );
 }
+test('dropdowns cover only input rows and keep catalog strings intact without adding data', () => {
+  const sheet = {
+    id: 'catalog',
+    name: 'Catalog',
+    columns: [
+      { key: 'id', label: 'ID', options: ['ignore'] },
+      {
+        key: 'code',
+        label: 'Item Code',
+        kind: 'text',
+        options: ['000123', ' ', '000123'],
+      },
+      {
+        key: 'description',
+        label: 'Description',
+        options: ['Cabling, on-site', 'Test "B"'],
+      },
+      {
+        key: 'amount',
+        label: 'Calculated',
+        computed: true,
+        options: ['ignore'],
+      },
+    ],
+  };
+  const doc = entryWorkbook([sheet, spec]);
+  const [resource] = doc.workbook.resources;
+  assert.equal(resource.name, 'SHEET_DATA_VALIDATION_PLUGIN');
+  const dropdowns = JSON.parse(resource.data);
+  assert.deepEqual(Object.keys(dropdowns), [sheet.id]);
+  assert.deepEqual(
+    dropdowns.catalog.map((rule) => JSON.parse(rule.formula1)),
+    [['000123'], ['Cabling, on-site', 'Test "B"']],
+  );
+  for (const [i, rule] of dropdowns.catalog.entries()) {
+    assert.equal(rule.type, 'list');
+    assert.equal(rule.showDropDown, true);
+    assert.equal(rule.showErrorMessage, false);
+    assert.deepEqual(rule.ranges, [
+      { startRow: 1, endRow: 1000, startColumn: i + 1, endColumn: i + 1 },
+    ]);
+  }
+  assert.deepEqual(readEntrySheet(doc, sheet), { rows: [], issues: [] });
+  fill(doc, sheet.id, 1000, ['', '000123', 'Cabling, on-site']);
+  const read = readEntrySheet(doc, sheet);
+  assert.deepEqual(read.issues, []);
+  assert.equal(read.rows[0].values.code, '000123');
+  assert.equal(read.rows[0].values.description, 'Cabling, on-site');
+});
+
+test('fixed master data choices and boolean fields use searchable lists on their own sheets', () => {
+  const sheets = ['resources', 'cpq-catalog'].map((id) => ({
+    id,
+    name: id,
+    columns: bulkTabSpec(id).columns,
+    rows: [{ active: false }],
+  }));
+  const doc = entryWorkbook(sheets);
+  const rules = JSON.parse(doc.workbook.resources[0].data);
+  const choices = (sheet, key) => {
+    const column = sheet.columns.findIndex((c) => c.key === key);
+    const rule = rules[sheet.id].find(
+      (r) => r.ranges[0].startColumn === column,
+    );
+    return JSON.parse(rule.formula1);
+  };
+  assert.deepEqual(choices(sheets[0], 'pool'), ['LOCAL', 'ARP', 'HQ', 'OTHER']);
+  assert.deepEqual(choices(sheets[0], 'level'), ['L0', 'L1', 'L2', 'L3', 'L4']);
+  assert.deepEqual(choices(sheets[0], 'category'), ['internal', 'subcontract']);
+  assert.deepEqual(choices(sheets[0], 'hqTravel'), ['TRUE', 'FALSE']);
+  assert.deepEqual(choices(sheets[1], 'kind'), ['equipment', 'service']);
+  for (const sheet of sheets) {
+    assert.deepEqual(choices(sheet, 'active'), ['TRUE', 'FALSE']);
+    assert.equal(readEntrySheet(doc, sheet).rows[0].values.active, 'FALSE');
+  }
+});
+
 test('apostrophe-forced item codes preserve digits and leading zeroes through validation and TSV', () => {
   const sheet = {
     id: 'codes',

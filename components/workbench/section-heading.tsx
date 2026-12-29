@@ -1,7 +1,24 @@
 'use client';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Surface, Text } from '@/components/ui/presentation';
 import { useWorkbenchLanguage } from '@/features/workbench/workbench-language';
+
+/** Project pages and their portal dialogs share the same identity. Global views leave this empty. */
+export const ProjectTitleContext = createContext('');
+
+export function ProjectTitle({ children }: { children: ReactNode }) {
+  const name = useContext(ProjectTitleContext);
+  if (!name) return children;
+  return (
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span>{children}</span>
+      <Text tone="primary" title={name} className="min-w-0 break-words">
+        {name}
+      </Text>
+    </span>
+  );
+}
+
 export function SectionHeading({
   index,
   title,
@@ -28,7 +45,11 @@ export function SectionHeading({
           title={[title, titleZh].filter(Boolean).join(' / ')}
         >
           {index && <span className="sr-only">{index} </span>}
-          {label(title, titleZh)}
+          {variant === 'page' ? (
+            <ProjectTitle>{label(title, titleZh)}</ProjectTitle>
+          ) : (
+            label(title, titleZh)
+          )}
         </Text>
         {(description || descriptionZh) && (
           <Text as="p" tone="muted" textRole="body-small" className="mt-1">

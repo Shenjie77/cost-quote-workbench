@@ -113,6 +113,76 @@ const catalogKey = (value: string) =>
   value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 const masterFields = new Set(['bu', 'unit', 'unitPrice', 'currency']);
 
+function catalogItemIssues({
+  code,
+  description,
+  bu,
+  unit,
+  currency,
+  unitPrice,
+}: Pick<
+  SubcontractCostLine,
+  'code' | 'description' | 'bu' | 'unit' | 'unitPrice'
+> & { currency: string }) {
+  const issues: string[] = [];
+  for (const [name, value] of [
+    ['Code', code],
+    ['Description', description],
+    ['BU', bu],
+    ['Unit', unit],
+  ])
+    if (!value.trim())
+      issues.push(
+        `Master Data ${name} is missing. Complete the item in Master Data → Subcontract and reopen Bulk Entry.`,
+      );
+  if (currency !== 'SGD')
+    issues.push(
+      'Master Data price must be in SGD. Maintain its converted price and currency in Master Data → Subcontract.',
+    );
+  if (
+    unitPrice !== null &&
+    (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1e12)
+  )
+    issues.push(
+      'Correct this item’s invalid price in Master Data → Subcontract.',
+    );
+  return issues;
+}
+
+/** Exact dropdown matches must be unique among all active items, including incomplete ones. */
+export function subcontractEntryOptions(catalog: SubcontractItem[]) {
+  const active = catalog.filter((item) => item.active);
+  const counts = (key: 'code' | 'item') => {
+    const result = new Map<string, number>();
+    for (const item of active) {
+      const value = catalogKey(item[key]);
+      result.set(value, (result.get(value) ?? 0) + 1);
+    }
+    return result;
+  };
+  const codes = counts('code'),
+    descriptions = counts('item');
+  const valid = active.filter(
+    (item) =>
+      catalogItemIssues({
+        code: item.code,
+        description: item.item,
+        bu: item.bu,
+        unit: item.unit ?? '',
+        currency: item.currency.trim().toUpperCase(),
+        unitPrice: item.unitPrice ?? null,
+      }).length === 0,
+  );
+  return {
+    codes: valid
+      .filter((item) => codes.get(catalogKey(item.code)) === 1)
+      .map((item) => item.code),
+    descriptions: valid
+      .filter((item) => descriptions.get(catalogKey(item.item)) === 1)
+      .map((item) => item.item),
+  };
+}
+
 /**
  * Resolve one active master item. Codes are exact identities; descriptions may
  * use a unique phrase. Ambiguous matches must be clarified with a code.
@@ -515,29 +585,17 @@ export function parseSubcontractBulkEntry(
     if (existing && usedIds.has(existing.id))
       issues.push('This row is specified more than once in the update.');
     if (existing) usedIds.add(existing.id);
-    if (catalog) {
-      for (const [name, value] of [
-        ['Code', code],
-        ['Description', description],
-        ['BU', bu],
-        ['Unit', unit],
-      ])
-        if (!value.trim())
-          issues.push(
-            `Master Data ${name} is missing. Complete the item in Master Data → Subcontract and reopen Bulk Entry.`,
-          );
-      if (currency !== 'SGD')
-        issues.push(
-          'Master Data price must be in SGD. Maintain its converted price and currency in Master Data → Subcontract.',
-        );
-      if (
-        unitPrice !== null &&
-        (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 1e12)
-      )
-        issues.push(
-          'Correct this item’s invalid price in Master Data → Subcontract.',
-        );
-    }
+    if (catalog)
+      issues.push(
+        ...catalogItemIssues({
+          code,
+          description,
+          bu,
+          unit,
+          currency,
+          unitPrice,
+        }),
+      );
     const quantities = [0, 0, 0, 0, 0];
     let quantityPerSite = 0;
     let hasQuantity = false;

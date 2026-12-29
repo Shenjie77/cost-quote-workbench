@@ -12,6 +12,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, Check, RotateCcw, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ProjectTitle } from '@/components/workbench/section-heading';
 import type { CalculationCommands } from '@/features/calculation/calculation-editor';
 const CalculationEditor = lazy(() =>
   import('@/features/calculation/calculation-editor').then((module) => ({
@@ -22,10 +23,19 @@ import type { CalculationDocument } from '@/features/calculation/workbook';
 import { entryHeader, entrySample } from './column-guide';
 import {
   upgradeEntryHeaders,
+  entryOptions,
   entryWorkbook,
+  type EntryColumn,
   type EntrySheet,
   type EntryIssue,
 } from './workbook';
+function choiceGuide(column: EntryColumn) {
+  const options = entryOptions(column);
+  if (!options.length) return '';
+  return options.length <= 6
+    ? ` (${options.join(', ')})`
+    : ` · Search ${options.length} options in the cell dropdown.`;
+}
 export type EntryPreview<T> = {
   payload: T;
   issues: EntryIssue[];
@@ -231,7 +241,9 @@ export function BulkEntryPage<T>({
           >
             <ArrowLeft aria-hidden="true" /> Back
           </Button>
-          <DialogTitle>Bulk Entry</DialogTitle>
+          <DialogTitle className="min-w-0">
+            <ProjectTitle>Bulk Entry</ProjectTitle>
+          </DialogTitle>
           <Text
             as="span"
             tone="muted"
@@ -302,7 +314,7 @@ export function BulkEntryPage<T>({
                         {c.required || c.requiredForNew ? ' *' : ''} —{' '}
                         {entryHeader(c).split('\n')[1]} · Sample:{' '}
                         {entrySample(c)}
-                        {c.options?.length ? ` (${c.options.join(', ')})` : ''}
+                        {choiceGuide(c)}
                       </Surface>
                     ))}
                   </div>

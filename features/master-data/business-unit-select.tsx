@@ -14,6 +14,10 @@ const BusinessUnitsContext = createContext<{
   disabled: boolean;
 }>({ options: [], disabled: false });
 
+export function useBusinessUnitOptions() {
+  return useContext(BusinessUnitsContext).options;
+}
+
 /** Supply only saved catalog choices and the current cost version's editing lock. */
 export function BusinessUnitsProvider({
   options,

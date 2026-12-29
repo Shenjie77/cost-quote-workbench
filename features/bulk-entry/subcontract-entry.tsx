@@ -10,6 +10,7 @@ import type { SubcontractItem } from '../master-data/types';
 import {
   type SubcontractBulkColumn,
   parseSubcontractBulkEntry,
+  subcontractEntryOptions,
   type SubcontractBulkLine,
   type SubcontractBulkTarget,
 } from '../cost/subcontract-bulk-entry';
@@ -52,6 +53,7 @@ export function SubcontractBulkEntryPage({
           }))
         : []),
     ];
+  const choices = subcontractEntryOptions(catalog);
   const sheets: EntrySheet[] = targets.map((t) => ({
     id: t.id,
     name: t.name,
@@ -85,14 +87,13 @@ export function SubcontractBulkEntryPage({
         kind: 'text',
         description:
           'Use an active Master Data item code. Price, unit and BU come from that item.',
-        options: catalog.filter((item) => item.active).map((item) => item.code),
+        options: choices.codes,
       },
       {
         key: 'description',
         label: 'Description',
         requiredTogether: 'Item Code or Description is required.',
-        example:
-          catalog.find((item) => item.active)?.item ?? 'Installation service',
+        options: choices.descriptions,
         kind: 'text',
         description:
           'Match the Master Data description, or leave blank when Item Code is supplied.',

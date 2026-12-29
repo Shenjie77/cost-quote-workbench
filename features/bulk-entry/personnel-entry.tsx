@@ -13,11 +13,24 @@ import {
 } from '../cost/domain';
 import {
   type PersonnelBulkColumnTarget,
+  matchPersonnelBulkResource,
   parsePersonnelBulkEntry,
   personnelBulkBasisFingerprint,
 } from '../cost/personnel-bulk-entry';
-export function personnelEntrySheets(rates: RateSettings): EntrySheet[] {
+export function personnelEntrySheets(
+  rates: RateSettings,
+  resources: ResourceType[] = [],
+  businessUnits: string[] = [],
+): EntrySheet[] {
   const years = getActualYears(rates);
+  // Use exactly the codes that can be resolved by the current version's parser.
+  const codes = resources
+    .filter(
+      (resource) =>
+        matchPersonnelBulkResource(resource.code, resources).resource ===
+        resource,
+    )
+    .map((resource) => resource.code);
   return (['mandays', 'sites'] as const).map((mode) => ({
     id: mode,
     name: mode === 'mandays' ? 'Personnel MD' : 'Personnel Sites',
@@ -50,7 +63,7 @@ export function personnelEntrySheets(rates: RateSettings): EntrySheet[] {
         kind: 'text',
         required: true,
         description: 'Business unit responsible for this work.',
-        example: 'Network',
+        options: businessUnits,
       },
       {
         key: 'reType',
@@ -58,6 +71,7 @@ export function personnelEntrySheets(rates: RateSettings): EntrySheet[] {
         kind: 'text',
         required: true,
         description: 'Use a resource code from the current cost version.',
+        options: codes,
       },
       ...(mode === 'sites'
         ? [
@@ -93,6 +107,7 @@ export function personnelEntrySheets(rates: RateSettings): EntrySheet[] {
 }
 export function PersonnelBulkEntryPage({
   projectId,
+  businessUnits = [],
   versionCode,
   resources,
   rates,
@@ -102,6 +117,7 @@ export function PersonnelBulkEntryPage({
   onConfirm,
 }: {
   projectId: string;
+  businessUnits?: string[];
   versionCode: string;
   rows: CostInputRow[];
   resources: ResourceType[];
@@ -110,35 +126,32 @@ export function PersonnelBulkEntryPage({
   onClose: () => void;
   onConfirm: (rows: CostInputRow[], basis: string) => boolean;
 }) {
-  const sheets = personnelEntrySheets(rates).map((sheet) => ({
-      ...sheet,
-      rows: rows
-        .filter((row) => (row.inputMode ?? 'sites') === sheet.id)
-        .map((row) => ({
-          id: row.id,
-          category: row.category ?? '',
-          groupName: row.groupName ?? '',
-          scope: row.scope,
-          bu: row.bu,
-          reType:
-            resources.find((resource) => resource.id === row.reTypeId)?.code ??
-            row.reTypeId,
-          mdPerSite: row.mdPerSite,
-          ...Object.fromEntries(
-            row.years.map((year, i) => [
-              `${sheet.id}:${i}`,
-              sheet.id === 'mandays'
-                ? (year.mandays ?? year.sites * row.mdPerSite)
-                : year.sites,
-            ]),
-          ),
-        })),
-      columns: sheet.columns.map((column) =>
-        column.key === 'reType'
-          ? { ...column, options: resources.map((resource) => resource.code) }
-          : column,
-      ),
-    })),
+  const sheets = personnelEntrySheets(rates, resources, businessUnits).map(
+      (sheet) => ({
+        ...sheet,
+        rows: rows
+          .filter((row) => (row.inputMode ?? 'sites') === sheet.id)
+          .map((row) => ({
+            id: row.id,
+            category: row.category ?? '',
+            groupName: row.groupName ?? '',
+            scope: row.scope,
+            bu: row.bu,
+            reType:
+              resources.find((resource) => resource.id === row.reTypeId)
+                ?.code ?? row.reTypeId,
+            mdPerSite: row.mdPerSite,
+            ...Object.fromEntries(
+              row.years.map((year, i) => [
+                `${sheet.id}:${i}`,
+                sheet.id === 'mandays'
+                  ? (year.mandays ?? year.sites * row.mdPerSite)
+                  : year.sites,
+              ]),
+            ),
+          })),
+      }),
+    ),
     basis = personnelBulkBasisFingerprint(resources, rates);
   return (
     <BulkEntryPage

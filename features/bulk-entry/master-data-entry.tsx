@@ -1,6 +1,7 @@
 import { Surface } from '@/components/ui/presentation';
 import { useEffect } from 'react';
 import { historyFieldValue } from '../master-data/history-fields';
+import { getBusinessUnitOptions } from '../master-data/business-units';
 import { BulkEntryPage } from './bulk-entry-page';
 import { readEntrySheet, type EntryIssue, type EntrySheet } from './workbook';
 import {
@@ -54,6 +55,15 @@ export function MasterDataBulkEntryPage({
         )}
       </Surface>
     );
+  const businessUnits = getBusinessUnitOptions(
+    store.tabs['profit-share']?.record?.items,
+  ).map((unit) => unit.value);
+  const subcontractCurrencies = [
+    'SGD',
+    ...store.tabs.subcontract!.items.flatMap(({ currency }) =>
+      typeof currency === 'string' ? [currency] : [],
+    ),
+  ];
   const sheets: EntrySheet[] = tabs.map((tab) => ({
     id: tab.value,
     name: tab.label,
@@ -78,6 +88,15 @@ export function MasterDataBulkEntryPage({
     ),
     columns: bulkTabSpec(tab.value).columns.map((c) => ({
       ...c,
+      ...(c.key === 'bu' && tab.value !== 'profit-share'
+        ? { options: businessUnits }
+        : {}),
+      ...(c.key === 'currency'
+        ? {
+            options:
+              tab.value === 'subcontract' ? subcontractCurrencies : ['SGD'],
+          }
+        : {}),
       requiredForNew: c.required,
       required: false,
     })),

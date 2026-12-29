@@ -15,10 +15,22 @@ Old saved bulk drafts and browser import receipts are no longer restored or used
 
 ## Fields
 
+Project pages show the current project name beside the page title. The same name appears beside **Bulk Entry** when editing a project. Global Master Data has no project label.
+
 - Personnel MD: Category, Group, Scope, BU, RE Type, Y1–Y5 MD and Row ID.
 - Personnel Sites: the same fields, MD / Site and Y1–Y5 Sites.
 - Subcontract Shared / One-off: Category, Item Code, Description, Y1–Y5 Quantity and Row ID. Each site type has its own sheet with Quantity / Site.
 - Master Data: the catalog's fixed editable fields and identity. Existing rows are populated; calculated columns are left blank and recomputed on validation. Optional text/list fields can be cleared directly. New rows still require the fields defined by the catalog. Workflow and Status retain their XLSX import/publish controls.
+
+### Choosing values
+
+Click the arrow inside a cell to search and select a value. Choices are available on existing and blank rows. Selecting a code preserves the original text, including leading zeros. You can still paste rows from Excel and use **Validate** to check the batch.
+
+- Both personnel sheets offer active BU names from the saved directory and uniquely matched internal RE Type codes from the current version.
+- Subcontract sheets offer active, usable catalog entries. Select either **Item Code** or **Description**. If descriptions repeat, use the item code. Prices, units and BUs come from the matched item.
+- Master Data provides choices for fixed fields such as resource category, pool, level, CPQ item kind and TRUE/FALSE flags. Subcontract master records also offer saved BU names and catalog currencies.
+
+An existing value can be visible even if it is no longer offered. Opening the editor leaves that value in place. If no eligible choices exist, the cell still accepts direct entry. The usual business rules apply when you validate.
 
 **Category** is a commercial quotation category, separate from personnel **Group** and the RE Type's `internal/subcontract` classification. Category is optional and limited to 120 characters. It carries into generated quotation grouping; the name `Optional` does not itself exclude an item from quotation totals.
 
@@ -40,4 +52,4 @@ File-based TD/PM import, BOQ XLSX mapping and service-quote XLSX import are sepa
 
 ## Regression coverage
 
-`tests/bulk-entry-update.test.mjs` checks current-row seeding, repeated apply/reopen, stable identities, new rows, omitted-row preservation, category propagation into inputs, Subcontract snapshot prices, Master Data edits and Maintenance metadata. Existing bulk parsers continue to check atomic validation and locks. Browser acceptance is recorded with the release validation rather than inferred from these model tests.
+`tests/bulk-entry-workbook.test.mjs` checks dropdown ranges, catalog text and fixed choices. `tests/bulk-entry-update.test.mjs` checks eligible personnel and Subcontract options, current-row seeding, repeated apply/reopen, stable identities, new rows, omitted-row preservation, category propagation into inputs, Subcontract snapshot prices, Master Data edits and Maintenance metadata. Existing bulk parsers continue to check atomic validation and locks. Browser acceptance is recorded with the release validation.

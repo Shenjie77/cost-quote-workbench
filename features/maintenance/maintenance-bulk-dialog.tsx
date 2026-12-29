@@ -6,6 +6,7 @@ import { formatMoney } from '@/lib/money';
 /** Preview and atomically update clipboard rows using the same annual-price rules as the grid. */
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { ProjectTitle } from '@/components/workbench/section-heading';
 import {
   Dialog,
   DialogTrigger,
@@ -52,7 +53,9 @@ export function MaintenanceBulkDialog({
       </DialogTrigger>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>批量更新维保设备</DialogTitle>
+          <DialogTitle>
+            <ProjectTitle>批量更新维保设备</ProjectTitle>
+          </DialogTitle>
           <DialogDescription>
             当前设备已载入，可直接修改。保留末列 Row ID 更新原行；清空 ID
             添加新行。 七列 Excel 粘贴按唯一 Model

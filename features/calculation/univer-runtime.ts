@@ -1,10 +1,26 @@
 /** Loaded only after a browser container is mounted; no Univer runtime in SSR. */
 import { createElement } from 'react';
-import { createUniver, LocaleType } from '@univerjs/presets';
+import { createUniver, LocaleType, mergeLocales } from '@univerjs/presets';
 import { UniverSheetsCorePreset } from '@univerjs/preset-sheets-core';
 import EnUS from '@univerjs/preset-sheets-core/locales/en-US';
 import '@univerjs/preset-sheets-core/lib/index.css';
-import { ICommandService, type IWorkbookData } from '@univerjs/core';
+import {
+  DATA_VALIDATION_PLUGIN_NAME,
+  UniverSheetsDataValidationPreset,
+} from '@univerjs/preset-sheets-data-validation';
+import ValidationEnUS from '@univerjs/preset-sheets-data-validation/locales/en-US';
+import '@univerjs/preset-sheets-data-validation/lib/index.css';
+import {
+  CellValueType,
+  DataValidationType,
+  ICommandService,
+  isICellData,
+  type IWorkbookData,
+} from '@univerjs/core';
+import {
+  SetRangeValuesCommand,
+  type ISetRangeValuesCommandParams,
+} from '@univerjs/sheets';
 import { registerClipboardMenuAliases } from './clipboard-compat';
 
 export function mountUniver(
@@ -14,9 +30,16 @@ export function mountUniver(
   onToolbarHost?: (host: HTMLDivElement | null) => void,
   hideProtectedShadows = false,
 ) {
+  const hasDropdowns = snapshot.resources?.some(
+    (resource) => resource.name === DATA_VALIDATION_PLUGIN_NAME,
+  );
   const { univer, univerAPI } = createUniver({
     locale: LocaleType.EN_US,
-    locales: { [LocaleType.EN_US]: EnUS },
+    locales: {
+      [LocaleType.EN_US]: hasDropdowns
+        ? mergeLocales(EnUS, ValidationEnUS)
+        : EnUS,
+    },
     presets: [
       UniverSheetsCorePreset({
         container,
@@ -24,6 +47,14 @@ export function mountUniver(
           ? { sheets: { protectedRangeShadow: 'none' as const } }
           : {}),
       }),
+      ...(hasDropdowns
+        ? [
+            UniverSheetsDataValidationPreset({
+              showEditOnDropdown: false,
+              showSearchOnDropdown: true,
+            }),
+          ]
+        : []),
     ],
   });
   const toolbarPart = onToolbarHost
@@ -32,6 +63,34 @@ export function mountUniver(
       )
     : undefined;
   const workbook = univerAPI.createWorkbook(snapshot);
+  // Univer's list picker submits an untyped scalar. Preserve the selected text
+  // before number inference strips leading zeros or converts TRUE/FALSE to 1/0.
+  const protectChoice = hasDropdowns
+    ? univerAPI.addEvent(
+        univerAPI.Event.BeforeCommandExecute,
+        ({ id, params }) => {
+          if (id !== SetRangeValuesCommand.id || !params) return;
+          const { range, subUnitId, value } =
+            params as ISetRangeValuesCommandParams;
+          if (
+            !range ||
+            !subUnitId ||
+            range.startColumn !== range.endColumn ||
+            range.startRow !== range.endRow ||
+            !isICellData(value) ||
+            value.t != null ||
+            value.f ||
+            typeof value.v !== 'string'
+          )
+            return;
+          const cell = workbook
+            .getSheetBySheetId(subUnitId)
+            ?.getRange(range.startRow, range.startColumn);
+          if (cell?.getDataValidation()?.rule.type === DataValidationType.LIST)
+            value.t = CellValueType.STRING;
+        },
+      )
+    : undefined;
   const clipboardAliases = registerClipboardMenuAliases(
     univer.__getInjector().get(ICommandService),
   );
@@ -86,10 +145,12 @@ export function mountUniver(
       clearTimeout(timer);
       capture();
       disposed = true;
+      protectChoice?.dispose();
       listener.dispose();
       toolbarPart?.dispose();
       clipboardAliases.dispose();
-      univer.dispose();
+      // The grid owns a separate React root. Let the host finish its unmount first.
+      queueMicrotask(() => univer.dispose());
     },
   };
 }

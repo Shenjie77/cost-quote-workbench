@@ -60,7 +60,7 @@ const hooks = registerHooks({
     };
   },
 });
-const { PersonnelBulkEntryPage } =
+const { PersonnelBulkEntryPage, personnelEntrySheets } =
   await import('../features/bulk-entry/personnel-entry.tsx');
 const { SubcontractBulkEntryPage } =
   await import('../features/bulk-entry/subcontract-entry.tsx');
@@ -72,6 +72,36 @@ const rates = {
   baseYear: 2026,
   annualUplifts: [0, 0, 0, 0, 0],
 };
+test('both personnel sheets suggest BU names and only unambiguous active internal RE codes', () => {
+  const base = { ...resources[0], active: true, category: 'internal' };
+  const directory = ['Network', 'Cloud Services'];
+  const sheets = personnelEntrySheets(
+    rates,
+    [
+      { ...base, id: 'a', code: 'LOCAL-L1', name: 'Installer' },
+      { ...base, id: 'b', code: 'LOCAL-L2', name: 'Engineer' },
+      { ...base, id: 'c', code: 'HQ-L3', name: 'Local-L2' },
+      { ...base, id: 'd', code: 'OLD', active: false },
+      { ...base, id: 'e', code: 'SUB', category: 'subcontract' },
+    ],
+    directory,
+  );
+  assert.deepEqual(
+    sheets.map((s) => s.id),
+    ['mandays', 'sites'],
+  );
+  for (const sheet of sheets) {
+    assert.deepEqual(
+      sheet.columns.find((c) => c.key === 'bu').options,
+      directory,
+    );
+    assert.deepEqual(sheet.columns.find((c) => c.key === 'reType').options, [
+      'LOCAL-L1',
+      'HQ-L3',
+    ]);
+  }
+});
+
 const costRow = () => ({
   ...parsePersonnelBulkEntry(
     'Scope\tBU\tRE Type\tMD\nInstall\tNetwork\tLOCAL-L1\t2',
@@ -172,6 +202,47 @@ const catalog = [
     active: true,
   },
 ];
+test('site and shared subcontract choices exclude inactive, ambiguous and unusable catalog matches', () => {
+  const items = [
+    ...catalog,
+    { ...catalog[0], id: 'b', code: '000123', item: 'Cabling, on-site' },
+    { ...catalog[0], id: 'c', code: 'SC-002', item: ' INSTALL ' },
+    { ...catalog[0], id: 'd', code: 'SC-003', item: 'Missing unit', unit: '' },
+    {
+      ...catalog[0],
+      id: 'e',
+      code: 'SC-004',
+      item: 'USD price',
+      currency: 'USD',
+    },
+    { ...catalog[0], id: 'f', code: 'SC-005', item: 'Retired', active: false },
+  ];
+  const { sheets } = SubcontractBulkEntryPage({
+    workspaceKey: 'p:V1',
+    value: {
+      mode: 'site-types',
+      lines: [],
+      siteTypes: [{ id: '1', name: 'Site A', lines: [] }],
+    },
+    catalog: items,
+    actualYears: [2026],
+    target: { kind: 'project' },
+    locked: false,
+  }).props;
+  assert.equal(sheets.length, 2);
+  for (const sheet of sheets) {
+    assert.deepEqual(sheet.columns.find((c) => c.key === 'code').options, [
+      'SC-001',
+      '000123',
+      'SC-002',
+    ]);
+    assert.deepEqual(
+      sheet.columns.find((c) => c.key === 'description').options,
+      ['Cabling, on-site'],
+    );
+  }
+});
+
 const line = {
   id: 'line-1',
   catalogItemId: 'catalog-1',

@@ -47,6 +47,7 @@ import {
   personnelBulkBasisFingerprint,
 } from '../personnel-bulk-entry';
 import { PersonnelBulkEntryPage } from '@/features/bulk-entry/personnel-entry';
+import { useBusinessUnitOptions } from '@/features/master-data/business-unit-select';
 import type { PersonnelTableView } from '../use-personnel-table-view';
 import { PersonnelColumnSettings } from './personnel-column-settings';
 import {
@@ -121,6 +122,7 @@ export function CostInputSheet({
   );
   const [showImport, setShowImport] = useState(false);
   const [showBulkEntry, setShowBulkEntry] = useState(false);
+  const businessUnits = useBusinessUnitOptions();
   const [copyGroup, setCopyGroup] = useState<{
     groupName: string;
     nextGroupName: string;
@@ -722,6 +724,7 @@ export function CostInputSheet({
         )}
         {showBulkEntry && (
           <PersonnelBulkEntryPage
+            businessUnits={businessUnits.map((unit) => unit.value)}
             projectId={projectId ?? 'project'}
             versionCode={versionCode ?? 'draft'}
             resources={resources}
