@@ -130,6 +130,48 @@ test('Personnel export follows custom groups, retains canonical order within eac
   );
 });
 
+test('category detail export matches display order, original groups and formula ranges', async () => {
+  const snapshot = fixture();
+  ['Support', 'Design', '', 'Design'].forEach((category, index) => {
+    snapshot.costRows[index].category = category;
+  });
+  const before = structuredClone(snapshot.costRows);
+  const sheet = (
+    await exported(snapshot, {
+      grouped: true,
+      groupBy: 'category',
+      columns: ['scope', 'groupName', 'category', 'Y2:cost', 'totalCost'],
+      yearIndex: 1,
+    })
+  ).getWorksheet('Cost Detail');
+  assert.match(sheet.getCell('A3').text, /By category · Y2/);
+  assert.deepEqual(
+    [6, 7, 8, 9, 10, 11, 12].map((n) => sheet.getCell('A' + n).text),
+    [
+      'Design · 2 rows',
+      before[1].scope,
+      before[3].scope,
+      'Support · 1 row',
+      before[0].scope,
+      'Uncategorized · 1 row',
+      before[2].scope,
+    ],
+  );
+  assert.equal(cachedValue(sheet.getCell('B7')), 'East');
+  assert.equal(cachedValue(sheet.getCell('C8')), 'Design');
+  assert.equal(sheet.getCell('D6').formula, 'SUM(D7:D8)');
+  const shown = displayedRows(snapshot);
+  assert.equal(
+    cachedValue(sheet.getCell('D6')),
+    roundMoney(shown[1].years[1].cost + shown[3].years[1].cost),
+  );
+  assert.equal(
+    cachedValue(sheet.getCell('E13')),
+    roundMoney(shown.slice(0, 4).reduce((sum, r) => sum + totalRowCost(r), 0)),
+  );
+  assert.deepEqual(snapshot.costRows, before);
+});
+
 test('Year filtering and reordered columns preserve split annual header segments and a single header without annual data', async () => {
   const snapshot = fixture();
   const order = [

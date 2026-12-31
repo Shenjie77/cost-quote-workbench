@@ -2,8 +2,10 @@
 import type { CostInputRow } from './domain.ts';
 import type { PersonnelColumnId } from './personnel-columns.ts';
 
+export type PersonnelGroupBy = 'group' | 'category';
 export type PersonnelTableLayout = {
   grouped: boolean;
+  groupBy?: PersonnelGroupBy;
   columns: PersonnelColumnId[];
   yearIndex: 0 | 1 | 2 | 3 | 4 | 'all';
 };
@@ -16,6 +18,7 @@ export type PersonnelHeaderSegment = {
   index?: number;
 };
 export const UNASSIGNED_PERSONNEL_GROUP = 'Unassigned Group';
+export const UNCATEGORIZED_PERSONNEL = 'Uncategorized';
 
 export function getPersonnelAnnualColumn(
   id: PersonnelColumnId,
@@ -64,37 +67,66 @@ export function getPersonnelHeaderSegments(
   return segments;
 }
 
-/** Group names are independent of Scope; first-seen groups and their row order are retained. */
-export function groupPersonnelRows(
+const categoryOrder = new Intl.Collator('zh-Hans', { numeric: true });
+
+/** Sort the category headers only. Group order and the rows within each section stay in input order. */
+export function personnelRowSections(
   rows: CostInputRow[],
-): { groupName: string; rows: CostInputRow[] }[] {
-  const groups = new Map<string, { groupName: string; rows: CostInputRow[] }>();
+  by: PersonnelGroupBy = 'group',
+) {
+  const sections = new Map<string, CostInputRow[]>();
   for (const row of rows) {
-    const groupName = (row.groupName || '').trim();
-    const group = groups.get(groupName);
-    if (group) group.rows.push(row);
-    else groups.set(groupName, { groupName, rows: [row] });
+    const name =
+      (by === 'category' ? row.category : row.groupName)?.trim() || '';
+    const section = sections.get(name);
+    if (section) section.push(row);
+    else sections.set(name, [row]);
   }
-  return [...groups.values()];
+  const result = Array.from(sections, ([name, members]) => ({
+    name,
+    title:
+      name ||
+      (by === 'category'
+        ? UNCATEGORIZED_PERSONNEL
+        : UNASSIGNED_PERSONNEL_GROUP),
+    rows: members,
+  }));
+  if (by === 'category')
+    result.sort(
+      (a, b) =>
+        Number(!a.name) - Number(!b.name) ||
+        categoryOrder.compare(a.name, b.name),
+    );
+  return result;
+}
+
+/** Group edits always target actual group membership, independent of the current display. */
+export function groupPersonnelRows(rows: CostInputRow[]) {
+  return personnelRowSections(rows).map(({ name, rows }) => ({
+    groupName: name,
+    rows,
+  }));
 }
 
 /** Entry projection only: never alters quantities, hidden preferences, or the underlying rows. */
 export function personnelEntryColumns(
   columns: PersonnelColumnId[],
   rows: CostInputRow[],
-  grouped: boolean,
+  showGroupHeaders: boolean,
   yearIndex: PersonnelTableLayout['yearIndex'],
 ): PersonnelColumnId[] {
   const hasSites =
     !rows.length || rows.some((row) => row.inputMode !== 'mandays');
   const hasMandays = rows.some((row) => row.inputMode === 'mandays');
-  const mixedCategories = groupPersonnelRows(rows).some(
-    (group) =>
-      new Set(group.rows.map((row) => row.category?.trim() || '')).size > 1,
-  );
+  const mixedCategories =
+    showGroupHeaders &&
+    groupPersonnelRows(rows).some(
+      (group) =>
+        new Set(group.rows.map((row) => row.category?.trim() || '')).size > 1,
+    );
   return resolvePersonnelTableColumns(columns, yearIndex).filter((id) => {
-    if (id === 'groupName') return !grouped;
-    if (id === 'category') return !grouped || mixedCategories;
+    if (id === 'groupName') return !showGroupHeaders;
+    if (id === 'category') return !showGroupHeaders || mixedCategories;
     if (id === 'mdPerSite') return hasSites;
     if (id === 'totalSites' || id === 'totalMd' || id === 'check') return false;
     if (id === 'totalCost') return yearIndex === 'all';

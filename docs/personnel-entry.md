@@ -11,7 +11,19 @@ as **Saved value** and are never cleared when opening a cost version. New choice
 come from the active directory, and confirmed/locked versions remain read-only.
 Editing the directory does not apply new profit-share rates to existing quotes.
 
-**Groups**, beside Mode, shows a heading and row count for each custom group.
+Choose **Rows**, **Groups** or **Category** above the HR Cost table. **Rows**
+shows the original order. **Groups** keeps custom groups in first-seen order.
+**Category** sorts by category name, with numbered names in natural order
+and blank values under **Uncategorized** at the end. Rows with the same
+category stay together across groups and retain their input order.
+Each group or category can be collapsed and shows the row count, mandays
+and cost for the selected year or all years. Switching views leaves the
+underlying rows and their totals unchanged.
+
+In **Category**, press Enter or leave a category cell to move its row
+to the new section. Escape cancels the edit. **Add Row** opens the
+Uncategorized section and focuses the new category cell when visible.
+
 The editable **Group** column is separate from **Scope**. For example, the group
 `Network Design & Planning` can contain `HLD design` (1 MD), `LLD design` (3 MD)
 and `Network planning` (3 MD). Identical Scope names need not share a group.
@@ -37,9 +49,10 @@ calling a category `Optional` does not automatically exclude its price. Group
 still organizes related cost activities; RE Type still selects personnel rates.
 
 Use **Action → Up / Down**, or drag a row by its handle to the upper/lower half
-of another row. In grouped view, moving into another group also changes the
+of another row. In **Groups**, moving into another group also changes the
 row's Group. Dropping on a group heading places the row at that group's end.
-In flat view, moving rows changes only their order. Groups appear in order of
+In **Rows**, moving rows changes only their order. In **Category**, rows can
+be reordered within their category and retain their Group. Groups appear in order of
 their first row. Group names and row order are saved with the cost version;
 amounts, Scope descriptions and import-source records are preserved.
 
@@ -47,12 +60,12 @@ amounts, Scope descriptions and import-source records are preserved.
 year's Sites, MD and Cost. **Action** stays pinned at the right while scrolling. The Y1–Y5 /
 All Years selection still filters the year columns. Use the cost toolbar's
 **Save** or the workspace's top **Save** while in Costing to save both costs and
-the current view. The selected year, group visibility and column visibility/order
+the current view. The selected year, row view and column visibility/order
 are saved in this browser separately for each project and cost version, and
 restored after refresh. **View not saved** marks layout edits awaiting Save.
 Existing global column preferences are used only as initial defaults.
 **Reset** restores the default columns; use **Save** to retain the reset.
-Group view, year selection and column preferences
+All three row views, year selection and column preferences
 remain available on locked versions; changing group names or row order requires
 an editable Draft.
 
@@ -65,9 +78,9 @@ must be resolved; saving a view does not unlock a cost version.
 
 **Simple Export** opens a worksheet picker, defaulting to all available tabs.
 Select at least one tab and confirm to export; cancelling produces no file.
-For selected **Cost Detail**, it uses the current Cost Input layout:
-Group headings when enabled, row order, visible columns in their chosen
-order, and the selected Y1–Y5 / All Years view. These settings remain available
+**Cost Detail** follows the selected row order, group or category headings,
+visible columns and Y1–Y5 / All Years view. Collapsed rows are included.
+These settings remain available
 when switching between Input Sheet and Summary. Group names are also included
 as a normal column if that column is visible. Action buttons, checks, record IDs,
 RE codes and source-file metadata are not exported.

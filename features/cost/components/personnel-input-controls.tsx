@@ -51,9 +51,8 @@ import {
 } from '../personnel-columns';
 import {
   getPersonnelAnnualColumn as annualColumn,
-  groupPersonnelRows,
+  personnelRowSections,
   resolvePersonnelTableColumns,
-  UNASSIGNED_PERSONNEL_GROUP,
   type PersonnelTableLayout,
 } from '../personnel-table-layout';
 export { groupPersonnelRows } from '../personnel-table-layout';
@@ -71,8 +70,10 @@ export type PersonnelModeChangePlan = {
 export type PersonnelPool = NonNullable<ResourceType['pool']>;
 type PersonnelDisplayEntry =
   | {
-      kind: 'group';
-      groupName: string;
+      kind: 'section';
+      name: string;
+      title: string;
+      index: number;
       rowIds: string[];
       cost: number;
       mandays: number;
@@ -441,6 +442,7 @@ export function PersonnelLinesTable({
   actualYears,
   yearIndex = 'all',
   grouped = false,
+  groupBy = 'group',
   columns: requestedColumns,
   onPatch,
   onDelete,
@@ -461,6 +463,7 @@ export function PersonnelLinesTable({
   actualYears: (number | null)[];
   yearIndex?: PersonnelYear;
   grouped?: boolean;
+  groupBy?: PersonnelTableLayout['groupBy'];
   columns?: PersonnelColumnId[];
   onPatch: (id: string, patch: PersonnelInputPatch) => void;
   onDelete: (row: CostInputRow) => void;
@@ -480,12 +483,16 @@ export function PersonnelLinesTable({
     yearIndex,
   );
   const hasAnnual = columns.some((id) => annualColumn(id));
-  const groups = grouped ? groupPersonnelRows(rows) : [];
+  const byCategory = grouped && groupBy === 'category';
+  const byGroup = grouped && !byCategory;
+  const groups = grouped ? personnelRowSections(rows, groupBy) : [];
   const entries: PersonnelDisplayEntry[] = grouped
-    ? groups.flatMap((group): PersonnelDisplayEntry[] => [
+    ? groups.flatMap((group, index): PersonnelDisplayEntry[] => [
         {
-          kind: 'group',
-          groupName: group.groupName,
+          kind: 'section',
+          name: group.name,
+          title: group.title,
+          index,
           rowIds: group.rows.map((row) => row.id),
           // Match the selected delivery year; all-years includes every annual bucket.
           cost: roundMoney(
@@ -516,6 +523,8 @@ export function PersonnelLinesTable({
   const update = (id: string, patch: PersonnelInputPatch) => {
     if (!locked) onPatch(id, patch);
   };
+  const sameCategory = (a: CostInputRow, b: CostInputRow) =>
+    (a.category?.trim() || '') === (b.category?.trim() || '');
   const move = (request: PersonnelRowMove) => {
     if (!locked) onMoveRow?.(request);
   };
@@ -538,6 +547,7 @@ export function PersonnelLinesTable({
   const textColumn = columns.find((id) =>
     [
       'groupName',
+      'category',
       'scope',
       'bu',
       'reType',
@@ -575,6 +585,32 @@ export function PersonnelLinesTable({
               onChange={(event) =>
                 update(row.id, { field: 'bu', value: event.target.value })
               }
+            />
+          ) : byCategory && id === 'category' ? (
+            // Commit after editing so typing a category cannot move the focused row mid-word.
+            <Input
+              key={value}
+              variant="grid"
+              aria-label={`Category for ${row.id}`}
+              className="w-full min-w-0"
+              defaultValue={value}
+              maxLength={120}
+              placeholder="Category"
+              disabled={locked}
+              title={value}
+              onBlur={(event) => {
+                const next = event.currentTarget.value;
+                if (next !== value)
+                  update(row.id, { field: 'category', value: next });
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === 'Escape') event.currentTarget.value = value;
+                if (event.key === 'Enter' || event.key === 'Escape') {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }
+              }}
             />
           ) : (
             <Input
@@ -711,8 +747,14 @@ export function PersonnelLinesTable({
       );
     } else {
       const position = displayedRows.findIndex((line) => line.id === row.id);
-      const up = displayedRows[position - 1],
-        down = displayedRows[position + 1];
+      const adjacent = (offset: number) => {
+        const target = displayedRows[position + offset];
+        return target && (!byCategory || sameCategory(row, target))
+          ? target
+          : undefined;
+      };
+      const up = adjacent(-1),
+        down = adjacent(1);
       className = 'sm:sticky sm:right-0 z-10 text-center';
       content = (
         <div className="flex h-8 items-center justify-center gap-0">
@@ -723,7 +765,11 @@ export function PersonnelLinesTable({
             draggable={!locked && !!onMoveRow}
             disabled={locked || !onMoveRow}
             aria-label={`Drag cost row ${row.id}`}
-            title="Drag above/below a row or onto a group header"
+            title={
+              byCategory
+                ? 'Drag within this category'
+                : 'Drag above/below a row or onto a group header'
+            }
             className="flex w-5 cursor-grab items-center justify-center disabled:cursor-default"
             onDragStart={(event) => {
               if (locked || !onMoveRow) {
@@ -748,7 +794,7 @@ export function PersonnelLinesTable({
                   rowId: row.id,
                   targetRowId: up.id,
                   position: 'before',
-                  ...(grouped
+                  ...(byGroup
                     ? { groupName: (up.groupName || '').trim() }
                     : {}),
                 });
@@ -768,7 +814,7 @@ export function PersonnelLinesTable({
                   rowId: row.id,
                   targetRowId: down.id,
                   position: 'after',
-                  ...(grouped
+                  ...(byGroup
                     ? { groupName: (down.groupName || '').trim() }
                     : {}),
                 });
@@ -808,6 +854,8 @@ export function PersonnelLinesTable({
   };
   return (
     <Table
+      // Rebuild the resizable colgroup when a view reveals or hides columns.
+      key={columns.join('|')}
       className="w-max min-w-full"
       // Let every row extend the page; retain only horizontal scrolling for annual columns.
       containerClassName="h-auto max-h-none overflow-x-auto overflow-y-hidden overscroll-y-auto"
@@ -829,6 +877,9 @@ export function PersonnelLinesTable({
               <TableHead
                 key={id}
                 data-personnel-column={id}
+                aria-sort={
+                  byCategory && id === 'category' ? 'ascending' : undefined
+                }
                 className={
                   id === 'action' ? 'sm:sticky sm:right-0 z-20' : undefined
                 }
@@ -848,6 +899,12 @@ export function PersonnelLinesTable({
                 }
               >
                 {getPersonnelColumnSpec(id).label}
+                {byCategory && id === 'category' && (
+                  <ArrowUp
+                    aria-hidden="true"
+                    className="ml-1 inline-block size-3"
+                  />
+                )}
               </TableHead>
             );
           })}
@@ -864,13 +921,82 @@ export function PersonnelLinesTable({
           </TableRow>
         )}
         {entries.map((entry) => {
-          if (entry.kind === 'group') {
-            const title = entry.groupName || UNASSIGNED_PERSONNEL_GROUP;
+          if (entry.kind === 'section') {
+            const { title } = entry;
+            const toggle = (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Expand or collapse ${groupBy} ${title}`}
+                aria-expanded={!collapsedGroups.has(entry.name)}
+                onClick={() => onToggleGroup?.(entry.name)}
+              >
+                {collapsedGroups.has(entry.name) ? '+' : '−'}
+              </Button>
+            );
+            const totals = (
+              <>
+                <Text
+                  as="span"
+                  tone="muted"
+                  textRole="body-small"
+                  className="shrink-0"
+                >
+                  {entry.rowIds.length}{' '}
+                  {entry.rowIds.length === 1 ? 'row' : 'rows'}
+                </Text>
+                <Text
+                  aria-label={`${byCategory ? 'Category' : 'Group'} totals ${title}`}
+                  as="span"
+                  textRole="body-small"
+                  className="financial-numeral inline-flex flex-wrap items-center gap-x-3 gap-y-1"
+                >
+                  <span
+                    title={
+                      yearIndex === 'all'
+                        ? 'All Years'
+                        : YEAR_BUCKETS[yearIndex]
+                    }
+                  >
+                    <span className="sr-only">
+                      {yearIndex === 'all'
+                        ? 'All Years'
+                        : YEAR_BUCKETS[yearIndex]}{' '}
+                      Mandays{' '}
+                    </span>
+                    {number(entry.mandays)} MD
+                  </span>
+                  <strong>
+                    <span className="sr-only">Cost </span>S$ {money(entry.cost)}
+                  </strong>
+                </Text>
+              </>
+            );
+            if (byCategory)
+              return (
+                <TableRow
+                  tone="subtotal"
+                  key={`category:${entry.name}`}
+                  data-personnel-category={entry.name}
+                >
+                  <TableCell colSpan={columns.length} variant="editable">
+                    <Surface
+                      variant="worksheet-group"
+                      className="sticky left-0"
+                    >
+                      {toggle}
+                      <strong className="min-w-0 break-words">{title}</strong>
+                      {totals}
+                    </Surface>
+                  </TableCell>
+                </TableRow>
+              );
             const categoryValues = [
               ...new Set(
-                groups
-                  .find((group) => group.groupName === entry.groupName)!
-                  .rows.map((row) => row.category?.trim() || ''),
+                groups[entry.index].rows.map(
+                  (row) => row.category?.trim() || '',
+                ),
               ),
             ];
             const category =
@@ -878,8 +1004,8 @@ export function PersonnelLinesTable({
             return (
               <TableRow
                 tone="subtotal"
-                key={`group:${entry.groupName}`}
-                data-personnel-group={entry.groupName}
+                key={`group:${entry.name}`}
+                data-personnel-group={entry.name}
                 className="h-8"
                 onDragOver={(event) => {
                   if (allowDrop(event))
@@ -900,7 +1026,7 @@ export function PersonnelLinesTable({
                   move({
                     rowId,
                     position: 'group-end',
-                    groupName: entry.groupName,
+                    groupName: entry.name,
                   });
                 }}
               >
@@ -921,22 +1047,13 @@ export function PersonnelLinesTable({
                         if (value === undefined || value.trim().length > 200)
                           return;
                         onRenameGroup({
-                          groupName: entry.groupName,
+                          groupName: entry.name,
                           nextGroupName: value.trim(),
                           rowIds: [...entry.rowIds],
                         });
                       }}
                     >
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Expand or collapse group ${title}`}
-                        aria-expanded={!collapsedGroups.has(entry.groupName)}
-                        onClick={() => onToggleGroup?.(entry.groupName)}
-                      >
-                        {collapsedGroups.has(entry.groupName) ? '+' : '−'}
-                      </Button>
+                      {toggle}
                       <Surface
                         as="label"
                         variant="inline-field"
@@ -947,7 +1064,7 @@ export function PersonnelLinesTable({
                           variant="default"
                           name="groupName"
                           aria-label={`Group name ${title}`}
-                          defaultValue={entry.groupName}
+                          defaultValue={entry.name}
                           placeholder="Unassigned Group"
                           title={title}
                           maxLength={200}
@@ -992,7 +1109,7 @@ export function PersonnelLinesTable({
                             event.preventDefault();
                             if (!locked)
                               onApplyGroupCategory?.({
-                                groupName: entry.groupName,
+                                groupName: entry.name,
                                 rowIds: [...entry.rowIds],
                                 category: event.currentTarget.value,
                               });
@@ -1015,7 +1132,7 @@ export function PersonnelLinesTable({
                             ) as HTMLInputElement | null;
                           if (input)
                             onApplyGroupCategory({
-                              groupName: entry.groupName,
+                              groupName: entry.name,
                               rowIds: [...entry.rowIds],
                               category: input.value,
                             });
@@ -1024,9 +1141,7 @@ export function PersonnelLinesTable({
                         Apply / 应用
                       </Button>
                       {(['up', 'down'] as const).map((direction) => {
-                        const index = groups.findIndex(
-                          (group) => group.groupName === entry.groupName,
-                        );
+                        const index = entry.index;
                         const target =
                           groups[index + (direction === 'up' ? -1 : 1)];
                         const Icon = direction === 'up' ? ArrowUp : ArrowDown;
@@ -1047,8 +1162,8 @@ export function PersonnelLinesTable({
                             onClick={() => {
                               if (locked || !onMoveGroup || !target) return;
                               onMoveGroup({
-                                groupName: entry.groupName,
-                                targetGroupName: target.groupName,
+                                groupName: entry.name,
+                                targetGroupName: target.name,
                                 direction,
                                 rowIds: [...entry.rowIds],
                               });
@@ -1069,7 +1184,7 @@ export function PersonnelLinesTable({
                           onClick={() => {
                             if (!locked)
                               onDeleteGroup({
-                                groupName: entry.groupName,
+                                groupName: entry.name,
                                 rowIds: [...entry.rowIds],
                               });
                           }}
@@ -1086,48 +1201,14 @@ export function PersonnelLinesTable({
                           aria-label={`Copy group ${title}`}
                           disabled={locked}
                           onClick={() => {
-                            if (!locked) onCopyGroup(entry.groupName);
+                            if (!locked) onCopyGroup(entry.name);
                           }}
                         >
                           <Copy className="size-3" />
                           Copy
                         </Button>
                       )}
-                      <Text
-                        as="span"
-                        tone="muted"
-                        textRole="body-small"
-                        className="shrink-0"
-                      >
-                        {entry.rowIds.length}{' '}
-                        {entry.rowIds.length === 1 ? 'row' : 'rows'}
-                      </Text>
-                      <Text
-                        aria-label={`Group totals ${title}`}
-                        as="span"
-                        textRole="body-small"
-                        className="financial-numeral inline-flex flex-wrap items-center gap-x-3 gap-y-1"
-                      >
-                        <span
-                          title={
-                            yearIndex === 'all'
-                              ? 'All Years'
-                              : YEAR_BUCKETS[yearIndex]
-                          }
-                        >
-                          <span className="sr-only">
-                            {yearIndex === 'all'
-                              ? 'All Years'
-                              : YEAR_BUCKETS[yearIndex]}{' '}
-                            Mandays{' '}
-                          </span>
-                          {number(entry.mandays)} MD
-                        </span>
-                        <strong>
-                          <span className="sr-only">Cost </span>S${' '}
-                          {money(entry.cost)}
-                        </strong>
-                      </Text>
+                      {totals}
                     </Surface>
                   </FieldSurfaceProvider>
                 </TableCell>
@@ -1135,7 +1216,12 @@ export function PersonnelLinesTable({
             );
           }
           const row = entry.row;
-          if (grouped && collapsedGroups.has(row.groupName?.trim() || ''))
+          if (
+            grouped &&
+            collapsedGroups.has(
+              (byCategory ? row.category : row.groupName)?.trim() || '',
+            )
+          )
             return null;
           return (
             <TableRow
@@ -1158,6 +1244,14 @@ export function PersonnelLinesTable({
                 if (locked || !onMoveRow) return;
                 const rowId = draggedRow(event);
                 if (!rowId || rowId === row.id) return;
+                if (
+                  byCategory &&
+                  !rows.some(
+                    (source) =>
+                      source.id === rowId && sameCategory(source, row),
+                  )
+                )
+                  return;
                 event.preventDefault();
                 const rect = event.currentTarget.getBoundingClientRect();
                 move({
@@ -1168,7 +1262,7 @@ export function PersonnelLinesTable({
                     rect.top,
                     rect.height,
                   ),
-                  ...(grouped
+                  ...(byGroup
                     ? { groupName: (row.groupName || '').trim() }
                     : {}),
                 });

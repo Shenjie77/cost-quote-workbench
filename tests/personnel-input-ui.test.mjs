@@ -705,6 +705,81 @@ test('independent Group names contain different Scopes and preserve first-seen g
   assert.deepEqual(rows, before);
 });
 
+test('category view combines different groups, follows year focus and collapses without losing totals', () => {
+  const rows = [
+    row({ id: 'a', groupName: 'West', category: 'Support' }),
+    row({ id: 'b', groupName: 'West', category: 'Design' }),
+    row({ id: 'c', groupName: 'East', category: ' Design ' }),
+    row({ id: 'd', groupName: 'East' }),
+  ];
+  const before = structuredClone(rows);
+  const props = tableProps(rows[0], {
+    rows,
+    grouped: true,
+    groupBy: 'category',
+    yearIndex: 1,
+  });
+  const html = render(PersonnelLinesTable, props);
+  assert.deepEqual(
+    [...html.matchAll(/data-personnel-row="([^"]+)"/g)].map((m) => m[1]),
+    ['b', 'c', 'a', 'd'],
+  );
+  assert.match(html, /aria-sort="ascending"/);
+  assert.doesNotMatch(
+    html,
+    /data-personnel-group=|Apply category to group|Save group name/,
+  );
+  const totals = input(props, 'Category totals Design');
+  const text = renderToStaticMarkup(totals);
+  assert.match(text, /Y2 Mandays/);
+  assert.match(text, /8 MD/);
+  const cost = rows[1].years[1].cost + rows[2].years[1].cost;
+  assert.ok(
+    text.includes(cost.toLocaleString('en-SG', { minimumFractionDigits: 2 })),
+  );
+  const collapsed = render(PersonnelLinesTable, {
+    ...props,
+    locked: true,
+    collapsedGroups: new Set(['Design']),
+  });
+  assert.doesNotMatch(collapsed, /data-personnel-row="[bc]"/);
+  assert.match(collapsed, /data-personnel-row="a"/);
+  assert.match(collapsed, /Visible Total · 4 rows/);
+  assert.ok(collapsed.includes(text));
+  assert.deepEqual(rows, before);
+});
+
+test('category edits commit on blur and row moves stay within the category without reassigning groups', () => {
+  const rows = [
+    row({ id: 'a', groupName: 'West', category: 'Build' }),
+    row({ id: 'b', groupName: 'East', category: 'Build' }),
+    row({ id: 'c', groupName: 'West', category: 'Test' }),
+  ];
+  const moves = [],
+    patches = [];
+  const props = tableProps(rows[0], {
+    rows,
+    grouped: true,
+    groupBy: 'category',
+    onMoveRow: (move) => moves.push(move),
+    onPatch: (id, patch) => patches.push([id, patch]),
+  });
+  input(props, 'Move cost row a down').props.onClick();
+  const boundary = input(props, 'Move cost row b down');
+  assert.equal(boundary.props.disabled, true);
+  boundary.props.onClick();
+  assert.deepEqual(moves, [
+    { rowId: 'a', targetRowId: 'b', position: 'after' },
+  ]);
+  const edit = input(props, 'Category for b');
+  edit.props.onBlur({ currentTarget: { value: 'Build' } });
+  edit.props.onBlur({ currentTarget: { value: 'Test' } });
+  input({ ...props, locked: true }, 'Category for b').props.onBlur({
+    currentTarget: { value: 'Other' },
+  });
+  assert.deepEqual(patches, [['b', { field: 'category', value: 'Test' }]]);
+});
+
 test('group headers contain no amount rows and totals remain aligned under focused, reordered and hidden columns', () => {
   const rows = [
     row({ id: 'A1', groupName: 'Design', scope: 'HLD' }),
@@ -1189,6 +1264,10 @@ test('worksheet year, grouping and field controls remain together immediately be
   assert.ok(years > 0 && years < table);
   assert.ok(groups > years && groups < table);
   assert.equal((html.match(/>Groups</g) ?? []).length, 1);
+  assert.match(
+    html,
+    /aria-label="HR cost row order".*?>Rows<.*?>Groups<.*?>Category</s,
+  );
   assert.ok(html.includes('All fields'));
 });
 

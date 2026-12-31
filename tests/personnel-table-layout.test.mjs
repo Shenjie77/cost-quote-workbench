@@ -6,9 +6,37 @@ import {
   getPersonnelAnnualColumnLabel,
   getPersonnelHeaderSegments,
   groupPersonnelRows,
+  personnelRowSections,
   resolvePersonnelTableColumns,
   UNASSIGNED_PERSONNEL_GROUP,
 } from '../features/cost/personnel-table-layout.ts';
+
+test('category sections use natural order with blanks last while preserving group and row identities', () => {
+  const rows = [
+    { id: 'a', category: 'Phase 10', groupName: 'West' },
+    { id: 'b', category: '  ', groupName: 'East' },
+    { id: 'c', category: 'Phase 2', groupName: 'West' },
+    { id: 'd', category: ' Phase 10 ', groupName: 'East' },
+    { id: 'e', groupName: 'West' },
+  ].map(Object.freeze);
+  const sections = personnelRowSections(Object.freeze(rows), 'category');
+  assert.deepEqual(
+    sections.map((s) => [s.title, s.rows.map((r) => r.id)]),
+    [
+      ['Phase 2', ['c']],
+      ['Phase 10', ['a', 'd']],
+      ['Uncategorized', ['b', 'e']],
+    ],
+  );
+  assert.equal(sections[1].rows[1], rows[3]);
+  assert.deepEqual(
+    groupPersonnelRows(rows).map((g) => g.rows.map((r) => r.id)),
+    [
+      ['a', 'c', 'e'],
+      ['b', 'd'],
+    ],
+  );
+});
 
 test('shared layout preserves each visible column order and keeps Action last without mutating preferences', () => {
   const columns = Object.freeze([

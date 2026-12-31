@@ -15,7 +15,7 @@ import {
 import { SelectField } from '@/components/ui/select-field';
 /** Direct personnel spreadsheet entry with optional year focus and Pool allowances. */
 import { useState } from 'react';
-import { ClipboardPaste, Copy, ListTree, Plus, Upload } from 'lucide-react';
+import { ClipboardPaste, Copy, Plus, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -117,9 +117,10 @@ export function CostInputSheet({
   tableView: PersonnelTableView;
   locked?: boolean;
 }) {
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
-    () => new Set(),
-  );
+  const [collapsed, setCollapsed] = useState(() => ({
+    group: new Set<string>(),
+    category: new Set<string>(),
+  }));
   const [showImport, setShowImport] = useState(false);
   const [showBulkEntry, setShowBulkEntry] = useState(false);
   const businessUnits = useBusinessUnitOptions();
@@ -129,11 +130,12 @@ export function CostInputSheet({
     rowIds: string[];
   } | null>(null);
   const {
-    layout: { grouped, yearIndex },
+    layout: { grouped, groupBy = 'group', yearIndex },
     columnSettings,
     presentation,
     setPresentation,
-    setGrouped,
+    grouping,
+    setGrouping,
     setYearIndex,
   } = tableView;
   const rows = allRows.filter(
@@ -279,6 +281,26 @@ export function CostInputSheet({
       inputMode === 'mixed' ? 'sites' : inputMode,
     );
     setAllRows((current) => [row, ...current]);
+    if (grouping === 'category') {
+      setCollapsed((current) => {
+        const category = new Set(current.category);
+        category.delete('');
+        return { ...current, category };
+      });
+      requestAnimationFrame(() => {
+        const added = document.querySelector(
+          `[data-personnel-row="${row.id}"]`,
+        );
+        added?.scrollIntoView({ block: 'nearest' });
+        added
+          ?.querySelector<HTMLInputElement>(
+            '[data-personnel-column="category"] input',
+          )
+          ?.focus();
+      });
+      announce('Cost row added under Uncategorized.');
+      return;
+    }
     announce('Cost row added at the top. Edit its cells directly.');
   };
 
@@ -300,7 +322,7 @@ export function CostInputSheet({
       );
       return [{ ...row, groupName: `Group ${number}` }, ...current];
     });
-    setGrouped(true);
+    setGrouping('group');
     announce('Group added. Edit its name and category in the group row.');
   };
 
@@ -342,17 +364,31 @@ export function CostInputSheet({
 
   const viewControls = (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        size="sm"
-        variant={grouped ? 'default' : 'outline'}
-        className="gap-1"
-        aria-pressed={grouped}
-        onClick={() => setGrouped((current) => !current)}
+      <Surface
+        as="fieldset"
+        variant="control-group"
+        aria-label="HR cost row order"
       >
-        <ListTree className="size-3" />
-        Groups
-      </Button>
+        {(
+          [
+            ['rows', 'Rows', 'Original row order / 原始行序'],
+            ['group', 'Groups', 'By group / 按组显示'],
+            ['category', 'Category', 'By category, A–Z / 按分类升序显示'],
+          ] as const
+        ).map(([value, label, title]) => (
+          <Button
+            key={value}
+            type="button"
+            size="sm"
+            variant={grouping === value ? 'default' : 'ghost'}
+            title={title}
+            aria-pressed={grouping === value}
+            onClick={() => setGrouping(value)}
+          >
+            {label}
+          </Button>
+        ))}
+      </Surface>
       <PersonnelColumnSettings
         preferences={columnSettings.preferences}
         onSetVisible={columnSettings.setVisible}
@@ -533,13 +569,13 @@ export function CostInputSheet({
           </div>
         </WorksheetToolbar>
         <PersonnelLinesTable
-          collapsedGroups={collapsedGroups}
+          collapsedGroups={collapsed[groupBy]}
           onToggleGroup={(name) =>
-            setCollapsedGroups((current) => {
-              const next = new Set(current);
+            setCollapsed((current) => {
+              const next = new Set(current[groupBy]);
               if (next.has(name)) next.delete(name);
               else next.add(name);
-              return next;
+              return { ...current, [groupBy]: next };
             })
           }
           rows={displayedRows}
@@ -548,6 +584,7 @@ export function CostInputSheet({
           actualYears={actualYears}
           yearIndex={yearIndex}
           grouped={grouped}
+          groupBy={groupBy}
           columns={columnSettings.columns}
           onMoveRow={applyRowLayout}
           onRenameGroup={applyRowLayout}

@@ -44,9 +44,8 @@ import {
   getPersonnelAnnualColumn,
   getPersonnelAnnualColumnLabel,
   getPersonnelHeaderSegments,
-  groupPersonnelRows,
+  personnelRowSections,
   resolvePersonnelTableColumns,
-  UNASSIGNED_PERSONNEL_GROUP,
   type PersonnelTableLayout,
 } from './personnel-table-layout.ts';
 import { isLegacySubcontractRow } from './personnel-cost-rows.ts';
@@ -499,7 +498,12 @@ function addPersonnelDetail(
   );
   const actualYears = getActualYears(snapshot.rateSettings);
   sheet.mergeCells(3, 1, 3, columns.length);
-  const viewNote = `Cost view: ${layout.grouped ? 'Grouped' : 'Ungrouped'} · ${layout.yearIndex === 'all' ? 'All years' : `${YEAR_BUCKETS[layout.yearIndex]} · ${actualYears[layout.yearIndex] ?? 'Set dates'}`}. Total columns, summaries and Cost Statement cover all years. Cost includes HQ travel allocated by resource and year.`;
+  const grouping = !layout.grouped
+    ? 'Ungrouped'
+    : layout.groupBy === 'category'
+      ? 'By category'
+      : 'Grouped';
+  const viewNote = `Cost view: ${grouping} · ${layout.yearIndex === 'all' ? 'All years' : `${YEAR_BUCKETS[layout.yearIndex]} · ${actualYears[layout.yearIndex] ?? 'Set dates'}`}. Total columns, summaries and Cost Statement cover all years. Cost includes HQ travel allocated by resource and year.`;
   sheet.getCell('A3').value = viewNote;
   sheet.getCell('A3').font = {
     name: 'Arial',
@@ -601,8 +605,8 @@ function addPersonnelDetail(
     });
   };
   if (layout.grouped) {
-    for (const group of groupPersonnelRows(rows)) {
-      const title = group.groupName || UNASSIGNED_PERSONNEL_GROUP;
+    for (const group of personnelRowSections(rows, layout.groupBy)) {
+      const { title } = group;
       const groupRow = styleRow(sheet, rowNumber++, columns.length, {
         fill: COLORS.subtotal,
         bold: true,

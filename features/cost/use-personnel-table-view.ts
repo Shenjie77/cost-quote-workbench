@@ -12,7 +12,10 @@ import {
   type PersonnelColumnId,
 } from './personnel-columns.ts';
 import { createPersonnelViewStore } from './personnel-view-preferences.ts';
-import type { PersonnelTableLayout } from './personnel-table-layout.ts';
+import type {
+  PersonnelGroupBy,
+  PersonnelTableLayout,
+} from './personnel-table-layout.ts';
 import { personnelEntryColumns } from './personnel-table-layout.ts';
 import type { CostInputRow } from './domain.ts';
 
@@ -58,11 +61,15 @@ export function usePersonnelTableView(
         presentation: value,
       }));
   };
-  const setGrouped = (value: SetStateAction<boolean>) => {
+  const grouping = preferences.grouped
+    ? (preferences.groupBy ?? 'group')
+    : 'rows';
+  const setGrouping = (value: PersonnelGroupBy | 'rows') => {
     if (ready)
       store.update(configurationId, (view) => ({
         ...view,
-        grouped: typeof value === 'function' ? value(view.grouped) : value,
+        grouped: value !== 'rows',
+        groupBy: value === 'category' ? 'category' : 'group',
       }));
   };
   const setYearIndex = (
@@ -81,7 +88,7 @@ export function usePersonnelTableView(
         ? personnelEntryColumns(
             visiblePersonnelColumns(preferences.columns),
             rows,
-            preferences.grouped,
+            grouping === 'group',
             preferences.yearIndex,
           )
         : visiblePersonnelColumns(preferences.columns),
@@ -112,6 +119,7 @@ export function usePersonnelTableView(
   };
   const layout: PersonnelTableLayout = {
     grouped: preferences.grouped,
+    groupBy: preferences.groupBy,
     yearIndex: preferences.yearIndex,
     columns: columnSettings.columns,
   };
@@ -120,7 +128,8 @@ export function usePersonnelTableView(
     setPresentation,
     layout,
     columnSettings,
-    setGrouped,
+    grouping,
+    setGrouping,
     setYearIndex,
     ready,
     saved,

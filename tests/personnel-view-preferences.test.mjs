@@ -88,6 +88,27 @@ test('explicit Save round-trips grouping, focused year and full column preferenc
   );
 });
 
+test('category order is saved per version, with old grouped and flat settings unchanged', () => {
+  const storage = memoryStorage();
+  const store = createPersonnelViewStore();
+  store.hydrate('A/V1', storage);
+  store.update('A/V1', (view) => ({ ...view, groupBy: 'category' }));
+  assert.equal(store.getSnapshot().isViewDirty, true);
+  assert.equal(storage.writes.length, 0);
+  assert.equal(store.save('A/V1', storage), true);
+  store.hydrate('A/V2', storage);
+  assert.deepEqual(store.getSnapshot().preferences, defaultPersonnelView());
+  store.hydrate('A/V1', storage);
+  assert.equal(store.getSnapshot().preferences.groupBy, 'category');
+  assert.equal(store.getSnapshot().isViewDirty, false);
+  store.update('A/V1', (view) => ({ ...view, grouped: false }));
+  assert.equal(store.getSnapshot().preferences.groupBy, undefined);
+  assert.deepEqual(
+    parsePersonnelView({ ...configured(), groupBy: 'unknown' }),
+    parsePersonnelView(configured()),
+  );
+});
+
 test('legacy global columns are only a read-only first-use fallback; saved per-version view wins after global changes', () => {
   const storage = memoryStorage();
   storage.items.set(

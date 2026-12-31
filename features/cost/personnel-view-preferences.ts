@@ -11,6 +11,7 @@ export type PersonnelViewPreferences = {
   version: 1;
   presentation?: 'entry' | 'detail';
   grouped: boolean;
+  groupBy?: PersonnelTableLayout['groupBy'];
   yearIndex: PersonnelTableLayout['yearIndex'];
   columns: PersonnelColumnPreferences;
 };
@@ -71,6 +72,9 @@ export function parsePersonnelView(
     version: 1,
     presentation: view.presentation === 'detail' ? 'detail' : 'entry',
     grouped: view.grouped,
+    ...(view.grouped && view.groupBy === 'category'
+      ? { groupBy: 'category' }
+      : {}),
     yearIndex: view.yearIndex!,
     columns: {
       ...columns,
